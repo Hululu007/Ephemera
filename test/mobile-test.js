@@ -76,7 +76,7 @@ app.whenReady().then(async () => {
   const only = process.env.EPHEMERA_PART;
   try {
     if (!only || only === 'main') await mainPart();
-    if (!only || only === 'ui') await require('./mobile-ui')({ startHost, client, pages, ok, sleep, NODE, STAGE, OS, ARGS });
+    if (!only || only === 'ui') await require('./mobile-ui').desktop({ startHost, client, pages, ok, sleep, NODE, STAGE, OS, ARGS });
   } catch (e) { failed++; console.log('  ✗ 异常 ' + e.stack); }
   console.log(failed ? `\n失败 ${failed} 项` : '\n全部通过');
   app.exit(failed ? 1 : 0);

@@ -172,6 +172,7 @@ static NSURL *dir(NSSearchPathDirectory which, NSString *sub) {
     if ([name isEqual:@"ready"]) {
         url = [NSURL URLWithString:p[@"url"]];
         token = p[@"token"];
+        if (self.testing) [[NSJSONSerialization dataWithJSONObject:p options:0 error:nil] writeToFile:[NSTemporaryDirectory() stringByAppendingPathComponent:@"ui.json"] atomically:YES];
         [view load];
         done(nil, nil);
     } else if ([name isEqual:@"ui.reload"]) {
@@ -200,7 +201,7 @@ static NSURL *dir(NSSearchPathDirectory which, NSString *sub) {
         if (u) [UIApplication.sharedApplication openURL:u options:@{} completionHandler:nil];
         done(@YES, nil);
     } else if ([name isEqual:@"open.video"]) {
-        [Files play:p[@"src"] title:p[@"title"] done:done];
+        [Files play:p[@"src"] ?: @"" title:p[@"title"] done:done];
     } else if ([name isEqual:@"open.file"]) {
         [Files show:p[@"file"]];
         done(@YES, nil);
