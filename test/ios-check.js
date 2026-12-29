@@ -25,7 +25,7 @@ function device() {
   return (list.find((d) => /^iPhone \d+$/.test(d.name)) || list.find((d) => /iPhone/.test(d.name))).udid;
 }
 
-setTimeout(() => { console.log('  ✗ 超过 15 分钟还没走完'); process.exit(1); }, 15 * 60000).unref();
+setTimeout(() => { console.log('  ✗ 超过 25 分钟还没走完'); process.exit(1); }, 25 * 60000).unref();
 
 (async () => {
   fs.mkdirSync(SHOTS, { recursive: true });
@@ -34,7 +34,9 @@ setTimeout(() => { console.log('  ✗ 超过 15 分钟还没走完'); process.ex
   sim(['bootstatus', id, '-b'], { stdio: 'inherit' });
   sim(['install', id, APP]);
   const home = sim(['get_app_container', id, ID, 'data']).trim();
-  const shot = async (n) => { await sleep(500); sim(['io', id, 'screenshot', path.join(SHOTS, n + '.png')], { stdio: 'pipe' }); };
+  // 测试机没有显卡，带模糊的画面截一张要好几十秒：只留有代表性的几张，截不出来就算了
+  const KEEP = /^(影视|播放页|正在播放|全屏菜单|看直播|设置 播放|局域网联动|出错时)$/;
+  const shot = async (n) => { if (!KEEP.test(n)) return; await sleep(500); try { sim(['io', id, 'screenshot', path.join(SHOTS, n + '.png')], { stdio: 'pipe', timeout: 90000 }); } catch { console.log('  （没截到：' + n + '）'); } };
   const env = Object.assign({}, process.env);
   for (const [k, v] of Object.entries(Object.assign({ EPHEMERA_TEST: '1' }, ENV))) env['SIMCTL_CHILD_' + k] = v;
   const launch = () => sim(['launch', '--terminate-running-process', id, ID], { env });
@@ -53,11 +55,11 @@ setTimeout(() => { console.log('  ✗ 超过 15 分钟还没走完'); process.ex
   const js = (x) => c.call('ui.eval', x);
   try {
     console.log('# iPhone 模拟器');
-    launch();
-    for (let i = 0; i < 6; i++) { sim(['io', id, 'screenshot', path.join(SHOTS, `启动${i}.png`)], { stdio: 'pipe' }); await sleep(120); }
     ok(true, `从点开到界面出来：${await open()} ms`);
     const info = await c.call('app.info');
     ok(info.platform === 'ios' && info.pythonBundled, '主程序：' + JSON.stringify(info));
+    await require('./mobile-engine')({ c, ok, put: async (f) => f });
+    await c.call('data.clear', ['site', 'parse', 'live', 'history']);
     await steps({ js, shot, c, ok, sleep, host: null, os: 'ios', demo: path.join(__dirname, 'fixtures', 'py', 'demo.py') });
   } catch (e) { failed++; console.log('  ✗ 异常 ' + e.stack); await shot('出错时').catch(() => {}); }
   for (const f of ['node.log']) { try { fs.copyFileSync(path.join(home, 'Library', 'Caches', f), path.join(SHOTS, f)); } catch { /* 没有 */ } }

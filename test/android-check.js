@@ -11,7 +11,7 @@ const ID = 'io.github.ephemera.app';
 const SHOTS = path.join(ROOT, 'smoke', process.env.SHOTS || 'android');
 process.env.MOCK_PORT = '18080';
 require('./mock-server');
-const { steps, until, BASE } = require('./mobile-ui');
+const { steps, until } = require('./mobile-ui');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0;
@@ -43,7 +43,7 @@ async function connect() {
   return { js, errors, close: () => ws.close(), call: (...a) => js(`window.ephemera.invoke(${a.map((x) => (x === undefined ? 'undefined' : JSON.stringify(x))).join(',')})`) };
 }
 
-setTimeout(() => { console.log('  ✗ 超过 12 分钟还没走完'); process.exit(1); }, 12 * 60000).unref();
+setTimeout(() => { console.log('  ✗ 超过 20 分钟还没走完'); process.exit(1); }, 20 * 60000).unref();
 
 (async () => {
   fs.mkdirSync(SHOTS, { recursive: true });
@@ -68,15 +68,14 @@ setTimeout(() => { console.log('  ✗ 超过 12 分钟还没走完'); process.ex
     const info = await c.call('app.info');
     ok(info.platform === 'android' && info.pythonBundled, '主程序：' + JSON.stringify(info));
     ok(parseFloat(await js('getComputedStyle(document.documentElement).getPropertyValue("--sat")')) > 0, '状态栏的高度让出来了：' + await js('getComputedStyle(document.documentElement).getPropertyValue("--sat")'));
-    await c.call('lib.import', BASE + '/config.json', { mode: 'override', type: 'tvbox' });
+    const put = async (f) => { const n = path.basename(f); adb(['push', f, '/data/local/tmp/' + n], { stdio: 'pipe' }); sh(`run-as ${ID} cp /data/local/tmp/${n} /data/data/${ID}/cache/${n}`); return `/data/data/${ID}/cache/${n}`; };
+    await require('./mobile-engine')({ c, ok, put });
     await c.call('data.clear', ['site', 'parse', 'live']);
     await c.call('settings.set', { museum: false }); // 真的资料库里的片子，测试用的源里没有
     await js('setTimeout(() => location.reload(), 50)');
     await sleep(2000);
     await until(() => js('!!document.querySelector(".app")').catch(() => false), 30000);
-    adb(['push', path.join(__dirname, 'fixtures', 'py', 'demo.py'), '/data/local/tmp/demo.py'], { stdio: 'pipe' });
-    sh(`run-as ${ID} cp /data/local/tmp/demo.py /data/data/${ID}/cache/demo.py`);
-    await steps({ js, shot, c, ok, sleep, host: null, os: 'android', demo: `/data/data/${ID}/cache/demo.py` });
+    await steps({ js, shot, c, ok, sleep, host: null, os: 'android', demo: await put(path.join(__dirname, 'fixtures', 'py', 'demo.py')) });
 
     console.log('# 系统');
     await js(`document.querySelector('[data-nav=settings]').click()`);

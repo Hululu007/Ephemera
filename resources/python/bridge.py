@@ -66,7 +66,7 @@ def main():
     sp = None
     try:
         download(api, path)
-        sp = SourceFileLoader(name[:-3], path).load_module().Spider()
+        sp = SourceFileLoader(args.get('module') or name[:-3], path).load_module().Spider()
         sp._env = env
         try:
             deps = sp.getDependence() or []

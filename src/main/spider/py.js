@@ -151,17 +151,20 @@ class PyManager {
     return p;
   }
 
-  /** 脚本缺模块时自动补装一次，再重来 */
-  async run(site, method, args, timeout) {
+  /** 脚本缺模块时自动补装，再重来；缺好几个就一个个补 */
+  async run(site, method, args, timeout, tried = []) {
+    const p = this.get(site);
     try {
-      return await this.get(site).call(method, args, timeout);
+      return await p.call(method, args, timeout);
     } catch (e) {
+      // 同时有别的调用发现缺模块，补装好把进程换掉了：在新的进程上再来
+      if (p.replaced && tried.length < 8) return this.run(site, method, args, timeout, tried.concat(''));
       const m = /No module named ['"]([A-Za-z0-9_]+)/.exec(e.message || '');
-      if (!m || !(await this.addModule(m[1]))) throw e;
+      if (!m || tried.includes(m[1]) || tried.length >= 8 || !(await this.addModule(m[1]))) throw e;
       const k = site.key + '|' + site.api;
       const old = this.procs.get(k);
-      if (old) { old.kill(); this.procs.delete(k); }
-      return this.get(site).call(method, args, timeout);
+      if (old && old === p) { old.replaced = true; old.kill(); this.procs.delete(k); }
+      return this.run(site, method, args, timeout, tried.concat(m[1]));
     }
   }
 

@@ -3,6 +3,7 @@
 # 桥接脚本（resources/python/bridge.py）原样运行，只是它眼里的 sys 换成自己那一份，标准输入输出各走各的。
 import builtins
 import ctypes
+import importlib
 import io
 import json
 import os
@@ -81,7 +82,12 @@ class Kid(threading.Thread):
             if args[0] == '-m':
                 with pip_lock:
                     sys.argv = args[1:]
-                    runpy.run_module(args[1], run_name='__main__')
+                    if args[1] == 'pip':
+                        self.tame_pip()
+                    try:
+                        runpy.run_module(args[1], run_name='__main__')
+                    finally:
+                        importlib.invalidate_caches()  # 刚装进来的模块马上就要能找到
             else:
                 self.script(args)
         except SystemExit as e:
@@ -94,7 +100,21 @@ class Kid(threading.Thread):
                 pass
         self.end(code)
 
+    @staticmethod
+    def tame_pip():
+        # pip 开始安装以后会盯着整个 Python 的 import（它以为自己独占一个进程），这里还有别的爬虫在跑：不让它盯
+        try:
+            from pip._internal.commands import install
+            install._IMPORT_AUDIT_HOOK_INSTALLED = True
+            install._prevent_further_imports = lambda: None
+        except Exception:
+            pass
+
     def script(self, args):
+        # 同一个脚本可能同时有两个在跑（换新的那一会儿）：各用各的模块名，不互相顶掉
+        o = json.loads(args[1])
+        o['module'] = 'spider_' + self.kid
+        args[1] = json.dumps(o)
         mine = types.ModuleType('sys')
         mine.__dict__.update({k: v for k, v in sys.__dict__.items() if not k.startswith('__')})
         mine.argv, mine.stdin, mine.stdout, mine.stderr = args, self.inp, self.out, self.err
@@ -105,12 +125,14 @@ class Kid(threading.Thread):
         own = types.ModuleType('builtins')
         own.__dict__.update(builtins.__dict__)
         own.__import__ = own_import
+        importlib.invalidate_caches()
         with open(args[0], encoding='utf-8') as f:
             code = compile(f.read(), args[0], 'exec')
         exec(code, {'__name__': '__main__', '__file__': args[0], '__builtins__': own})
 
     def end(self, code):
         kids.pop(self.kid, None)
+        sys.modules.pop('spider_' + self.kid, None)
         for f in (self.out, self.err):
             try:
                 f.flush()

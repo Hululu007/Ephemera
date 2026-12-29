@@ -1,7 +1,7 @@
 'use strict';
 // 手机版测试：在电脑上用 Node 运行手机版的主程序，系统那一侧由 mobile-host.js 代替，隐藏网页用真的浏览器窗口代替。
 // 先运行 node scripts/mobile-stage.js，再运行 electron test/mobile-test.js。
-// EPHEMERA_NODE 指定用哪个 Node（手机上是 18）；EPHEMERA_OS=android|ios；EPHEMERA_PART=main|ui 只跑一部分
+// EPHEMERA_NODE 指定用哪个 Node（手机上是 18）；EPHEMERA_OS=android|ios；EPHEMERA_PART=main|engine|ui 只跑一部分
 const path = require('path');
 const fs = require('fs');
 const { app, BrowserWindow, session } = require('electron');
@@ -72,10 +72,19 @@ async function mainPart() {
   ok(/全部通过/.test(text), '接口测试全部通过');
 }
 
+/** 各类源、嗅探、Python 挨个跑一遍（和 android-check.js、ios-check.js 用的是同一份） */
+async function enginePart() {
+  process.env.MOCK_PORT = '18080';
+  require('./mock-server');
+  const host = await startHost({ node: NODE, root: STAGE, os: OS, args: ARGS, env: require('./mobile-ui').ENV, handlers: pages(), onLog: (l) => { if (process.env.EPHEMERA_VERBOSE) console.log(l); } });
+  try { await require('./mobile-engine')({ c: await client(host), ok, put: async (f) => f }); } finally { host.stop(); }
+}
+
 app.whenReady().then(async () => {
   const only = process.env.EPHEMERA_PART;
   try {
     if (!only || only === 'main') await mainPart();
+    if (!only || only === 'engine') await enginePart();
     if (!only || only === 'ui') await require('./mobile-ui').desktop({ startHost, client, pages, ok, sleep, NODE, STAGE, OS, ARGS });
   } catch (e) { failed++; console.log('  ✗ 异常 ' + e.stack); }
   console.log(failed ? `\n失败 ${failed} 项` : '\n全部通过');
