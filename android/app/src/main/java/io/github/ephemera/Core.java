@@ -119,6 +119,7 @@ final class Core {
         accept.start();
 
         JSONObject boot = new JSONObject();
+        boot.put("os", "android");
         boot.put("port", server.getLocalPort());
         boot.put("token", secret);
         boot.put("root", root.getPath());

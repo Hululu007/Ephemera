@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 
 const BOOT = JSON.parse(process.env.EPHEMERA_MOBILE);
-if (process.platform !== BOOT.os) Object.defineProperty(process, 'platform', { value: BOOT.os }); // 在电脑上测试时
+if (BOOT.os && process.platform !== BOOT.os) Object.defineProperty(process, 'platform', { value: BOOT.os }); // 在电脑上测试时
 const native = require('./native');
 
 const swap = { electron: path.join(__dirname, 'electron.js'), child_process: path.join(__dirname, 'child_process.js') };

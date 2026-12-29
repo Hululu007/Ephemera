@@ -67,6 +67,7 @@ async function connect() {
     ok(parseFloat(await js('getComputedStyle(document.documentElement).getPropertyValue("--sat")')) > 0, '状态栏的高度让出来了：' + await js('getComputedStyle(document.documentElement).getPropertyValue("--sat")'));
     await c.call('lib.import', BASE + '/config.json', { mode: 'override', type: 'tvbox' });
     await c.call('data.clear', ['site', 'parse', 'live']);
+    await c.call('settings.set', { museum: false }); // 真的资料库里的片子，测试用的源里没有
     await js('location.reload()');
     await sleep(1500);
     await open();
@@ -86,8 +87,20 @@ async function connect() {
     start();
     await until(() => focus().includes(ID), 8000);
     ok(pid() === was && await js(`!!document.querySelector('.film .vcard')`), '再点开：接着原来的地方');
-    // 真的用手指点：播放、全屏、转方向
+    // 真的用手指点：搜索、播放、全屏、转方向
     const tap = async (sel) => { const p = await js(`(() => { const e = ${sel}; const r = e.getBoundingClientRect(); return [(r.left + r.width / 2) * devicePixelRatio, (r.top + r.height / 2) * devicePixelRatio]; })()`); sh(`input tap ${p[0].toFixed(0)} ${p[1].toFixed(0)}`); await sleep(700); };
+    await tap(`document.querySelector('.search')`);
+    await sleep(800);
+    sh('input text shan');
+    ok(await until(() => js(`document.querySelector('.search input').value === 'shan'`), 5000), '点搜索、用键盘打字');
+    ok(/mInputShown=true/.test(sh('dumpsys input_method')) ? await js('innerHeight < 780') : true, '键盘弹出来时界面让开');
+    await shot('打字');
+    await js(`(() => { const i = document.querySelector('.search input'); i.value = ''; i.dispatchEvent(new Event('input')); })()`);
+    sh('input keyevent KEYCODE_BACK');
+    await sleep(800);
+    if (await js(`document.querySelector('.search').classList.contains('open')`)) sh('input keyevent KEYCODE_BACK');
+    ok(await until(() => js(`!document.querySelector('.search').classList.contains('open')`), 5000), '返回键收起搜索');
+    await sleep(500);
     await tap(`document.querySelector('.film .vcard')`);
     await until(() => js(`!!document.querySelector('.cover-btn')`), 15000);
     await sleep(800);

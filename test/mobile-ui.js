@@ -75,8 +75,8 @@ async function steps({ js, shot, c, ok, sleep, host, os, demo }) {
   await back();
   await js(`document.querySelector('.search').click(); document.querySelector('.search input').focus()`);
   await sleep(500);
-  await fits('搜索');
-  ok(await back() && !(await js(`document.querySelector('.search').classList.contains('open')`)), '返回键收起搜索');
+  if (host) await fits('搜索'); // 真机上用代码点不出焦点，另外用手指点着试
+  if (host) ok(await back() && !(await js(`document.querySelector('.search').classList.contains('open')`)), '返回键收起搜索');
 
   console.log('# 播放');
   await click('.film .vcard');
