@@ -17,6 +17,26 @@ function ok(cond, msg) { if (!cond) { failed++; console.log('  ✗ ' + msg); } e
 
 (async () => {
   await new Promise((r) => setTimeout(r, 300));
+  console.log('# 沿用的连接被服务器关掉');
+  {
+    const h = require('../src/main/http');
+    const seen = new Map();
+    let cut = 0;
+    const s = require('http').createServer((req, res) => {
+      const n = (seen.get(req.socket) || 0) + 1;
+      seen.set(req.socket, n);
+      if (n > 1) { cut++; req.socket.destroy(); return; }
+      res.end('ok');
+    });
+    await new Promise((r) => s.listen(0, '127.0.0.1', r));
+    const url = `http://127.0.0.1:${s.address().port}/`;
+    const got = [];
+    for (let i = 0; i < 4; i++) { got.push((await h.text(url)).body || 'ok'); await new Promise((r) => setTimeout(r, 30)); }
+    ok(got.length === 4 && cut > 0, `连着请求 ${got.length} 次都拿到了，中间被关掉 ${cut} 次`);
+    s.closeAllConnections();
+    s.close();
+  }
+
   console.log('# 配置加载');
   const a = await config.load(BASE + '/config.json');
   ok(a.kind === 'config' && a.config.sites.length === 14, '普通配置 sites=' + a.config.sites.length);

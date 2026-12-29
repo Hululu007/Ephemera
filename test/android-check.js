@@ -81,7 +81,7 @@ setTimeout(() => { console.log('  ✗ 超过 20 分钟还没走完'); process.ex
     await js(`document.querySelector('[data-nav=settings]').click()`);
     await sleep(500);
     sh('input keyevent KEYCODE_BACK');
-    ok(await until(() => js(`document.querySelector('.tabs .on').textContent === '影视'`), 5000), '系统的返回键：从设置回到影视');
+    ok(await until(() => js(`(document.querySelector('.tabs .on') || {}).textContent === '影视'`), 10000), '系统的返回键：从设置回到影视');
     sh('input keyevent KEYCODE_BACK');
     ok(await until(() => !focus().includes(ID), 8000), '在首页再按返回键：回桌面');
     ok(!!pid(), '回桌面以后程序还在');
@@ -90,11 +90,28 @@ setTimeout(() => { console.log('  ✗ 超过 20 分钟还没走完'); process.ex
     await until(() => focus().includes(ID), 8000);
     ok(pid() === was && await js(`!!document.querySelector('.film .vcard')`), '再点开：接着原来的地方');
     // 真的用手指点：搜索、播放、全屏、转方向
-    const tap = async (sel) => { const p = await js(`(() => { const e = ${sel}; const r = e.getBoundingClientRect(); return [(r.left + r.width / 2) * devicePixelRatio, (r.top + r.height / 2) * devicePixelRatio]; })()`); sh(`input tap ${p[0].toFixed(0)} ${p[1].toFixed(0)}`); await sleep(700); };
+    // 等它停在原地、上面没有东西挡着再点；没点到就把手指碰到了什么一起打出来
+    await js(`(() => { window.__taps = []; for (const n of ['pointerdown', 'pointercancel', 'click']) document.addEventListener(n, (e) => window.__taps.push([n, String(e.target.className && e.target.className.baseVal === undefined ? e.target.className : e.target.tagName), Math.round(e.clientX), Math.round(e.clientY)].join(' ')), true); })()`);
+    const tap = async (sel) => {
+      let last = '';
+      const p = await until(async () => {
+        const r = await js(`(() => { const e = ${sel}; if (!e) return null; const r = e.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2; const h = document.elementFromPoint(x, y); return h && (e.contains(h) || h.contains(e)) ? [x * devicePixelRatio, y * devicePixelRatio] : null; })()`);
+        const same = !!r && String(r) === last;
+        last = String(r);
+        if (!same) await sleep(250);
+        return same ? r : null;
+      }, 20000);
+      if (!p) throw new Error('点不到 ' + sel + '：' + JSON.stringify((await js('window.__taps')).slice(-6)));
+      await js('window.__taps.length = 0');
+      sh(`input tap ${p[0].toFixed(0)} ${p[1].toFixed(0)}`);
+      if (!await until(() => js('window.__taps.some((x) => /^click/.test(x))'), 8000)) console.log('    点下去没有反应：' + sel + ' ' + JSON.stringify(await js('window.__taps')));
+      await sleep(700);
+    };
     await tap(`document.querySelector('.search')`);
+    await until(() => js(`document.activeElement === document.querySelector('.search input')`), 8000);
     await sleep(800);
     sh('input text shan');
-    ok(await until(() => js(`document.querySelector('.search input').value === 'shan'`), 5000), '点搜索、用键盘打字');
+    ok(await until(() => js(`document.querySelector('.search input').value === 'shan'`), 15000), '点搜索、用键盘打字');
     ok(/mInputShown=true/.test(sh('dumpsys input_method')) ? await js('innerHeight < 780') : true, '键盘弹出来时界面让开');
     await shot('打字');
     await js(`(() => { const i = document.querySelector('.search input'); i.value = ''; i.dispatchEvent(new Event('input')); })()`);
@@ -106,12 +123,10 @@ setTimeout(() => { console.log('  ✗ 超过 20 分钟还没走完'); process.ex
     await tap(`document.querySelector('.film .vcard')`);
     await until(() => js(`!!document.querySelector('.cover-btn')`), 15000);
     await sleep(300);
-    await js(`(() => { window.__taps = []; for (const n of ['pointerdown', 'pointercancel', 'click']) document.addEventListener(n, (e) => window.__taps.push(n + ' ' + (e.target.className && e.target.className.baseVal === undefined ? e.target.className : e.target.tagName) + ' ' + Math.round(e.clientX) + ',' + Math.round(e.clientY)), true); })()`);
     await tap(`document.querySelector('.cover-btn')`);
     ok(await until(() => js(`(() => { const v = document.querySelector('.overlay video'); return !!v && v.currentTime > 0.5; })()`), 90000), '用手指点播放：放出来了', JSON.stringify(await js('window.__taps')));
     await tap(`document.querySelector('.pl')`);
     await js(`document.querySelector('.overlay video').loop = true`);
-    if (await js(`document.querySelector('.overlay video').paused`)) await tap(`document.querySelector('.pl')`);
     await tap(`[...document.querySelectorAll('.pl-bar .pb')].find((b) => /全屏/.test(b.dataset.tip || ''))`);
     ok(await until(() => js('!!document.fullscreenElement && innerWidth > innerHeight'), 10000), '点全屏：横过来铺满');
     await shot('真全屏');

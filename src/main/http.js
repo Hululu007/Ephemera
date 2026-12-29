@@ -190,7 +190,7 @@ function decompress(buf, encoding) {
   return buf;
 }
 
-async function rawRequest(urlStr, opts) {
+async function rawRequest(urlStr, opts, again = 0) {
   let u;
   try { u = new URL(urlStr); } catch (e) { throw new Error('无效的地址: ' + urlStr); }
   for (const [from, to] of hostMap) {
@@ -222,7 +222,11 @@ async function rawRequest(urlStr, opts) {
     }, (res) => resolve({ res, url: u.href }));
     const timeout = opts.timeout || 15000;
     req.setTimeout(timeout, () => req.destroy(new Error('请求超时')));
-    req.on('error', reject);
+    req.on('error', (e) => {
+      // 沿用的旧连接恰好被服务器关掉了：换一条连接再发，不算失败
+      if (req.reusedSocket && /^(ECONNRESET|EPIPE)$/.test(e.code) && again < 5 && !(opts.signal && opts.signal.aborted)) resolve(rawRequest(urlStr, opts, again + 1));
+      else reject(e);
+    });
     if (opts.signal) {
       if (opts.signal.aborted) req.destroy(new Error('已取消'));
       else opts.signal.addEventListener('abort', () => req.destroy(new Error('已取消')), { once: true });
