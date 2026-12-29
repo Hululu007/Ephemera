@@ -55,6 +55,10 @@ const bridge = window.ephemera || webBridge();
 export const platform = bridge.platform;
 /** 是不是在浏览器里（局域网访问）：这时只有影视、搜索、播放、历史和收藏，其余的留在电脑上 */
 export const isWeb = platform === 'web';
+/** 手机版（安卓、iPhone）：主程序就在这台手机里，功能和电脑版一样；没有窗口、托盘这些，返回要自己接 */
+export const isMobile = platform === 'android' || platform === 'ios';
+/** 说到「这台机器」时怎么称呼 */
+export const HERE = isMobile ? '这台设备' : '电脑';
 
 export const state = reactive({
   view: 'film',
@@ -67,6 +71,7 @@ export const state = reactive({
   tint: '', // 播放页的海报
   ambient: '', // 首页大图当前那张海报
   heroTop: false,
+  full: null, // 正在全屏的播放器：全屏时只看得见它里面的东西，菜单、弹窗、提示都要放到它里面
   dropFiles: null, // 拖进窗口的文件路径，交给源管理页处理
   addOpen: false, // 打开「添加源」窗口
   ready: false,
@@ -138,6 +143,11 @@ export function closeOverlay() { if (!state.overlay) return; if (state.overlay.t
 /** 切到某个栏目（顺手关掉盖在上面的播放页、搜索结果）：直接换，新的一页自己淡入（App.vue / lib/enter.js） */
 export function switchView(v) { shut(); state.view = v; }
 
+// 手机上的返回：页面里有能往回退一步的地方（打开的文件夹、展开的一层），在这里登记；fn 退了就返回 true
+const backs = [];
+export function onBack(fn) { backs.push(fn); return () => { const i = backs.indexOf(fn); if (i >= 0) backs.splice(i, 1); }; }
+export const goBack = () => backs.slice().reverse().some((fn) => fn());
+
 // 主题：auto 跟随系统。强调色留空时是中性的（深色用白、浅色用黑）
 const mq = window.matchMedia('(prefers-color-scheme: dark)');
 function luminance(hex) {
@@ -149,10 +159,10 @@ export function applyTheme() {
   state.dark = t === 'dark' || (t === 'auto' && mq.matches);
   const el = document.documentElement;
   el.dataset.theme = state.dark ? 'dark' : 'light';
-  // 边缘折射靠的是 SVG 滤镜，手机浏览器大多不支持，浏览器里一律用普通的毛玻璃
-  // 玻璃边缘的折射一直开着（靠 SVG 滤镜，手机浏览器大多不支持，所以浏览器里用普通毛玻璃）
-  el.classList.toggle('no-lens', isWeb);
+  // 玻璃边缘的折射一直开着。它靠 SVG 滤镜，手机浏览器大多不支持，iPhone 的网页引擎也不支持：这两处用普通毛玻璃
+  el.classList.toggle('no-lens', isWeb || platform === 'ios');
   el.classList.toggle('web', isWeb);
+  el.classList.toggle('mobile', isMobile);
   el.classList.remove('calm'); // 「减少动效」这个开关已经没有了，动效一直都在
   const accent = /^#[0-9a-f]{6}$/i.test(state.settings.accent || '') ? state.settings.accent : '';
   for (const [k, v] of [['--accent', accent], ['--on-accent', accent && (luminance(accent) > 0.6 ? '#000' : '#fff')], ['--play', accent], ['--on-play', accent && (luminance(accent) > 0.6 ? '#000' : '#fff')]]) {
@@ -160,8 +170,8 @@ export function applyTheme() {
   }
 }
 mq.addEventListener('change', applyTheme);
-// 浏览器里：源的清单和设置跟着页面一起发过来了，界面一起来就有，不用先对着空页面等一个来回
-if (isWeb) {
+// 浏览器里、手机版：源的清单和设置跟着页面一起发过来了，界面一起来就有，不用先对着空页面等一个来回
+if (isWeb || isMobile) {
   try {
     const el = document.getElementById('jz-boot');
     const boot = el ? JSON.parse(el.textContent) : null;

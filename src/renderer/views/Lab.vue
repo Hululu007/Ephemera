@@ -239,4 +239,13 @@ label > .field { display: flex; }
 .diff .add { background: color-mix(in srgb, var(--ok) 16%, transparent); }
 .diff .del { background: color-mix(in srgb, var(--danger) 16%, transparent); }
 .diff .sign { display: inline-block; width: 16px; opacity: 0.6; }
+@media (max-width: 720px) {
+  .lab { flex-direction: column; gap: 10px; overflow: auto; }
+  .nav { width: auto; align-self: stretch; }
+  .body { overflow: visible; padding: 4px 0 calc(24px + var(--sab, 0px)); }
+  .two { grid-template-columns: 1fr; }
+  .card { padding: 14px 12px; }
+  .card > .row, .card .row:has(> .field) { flex-wrap: wrap; }
+  .card .row > .field.grow { flex: 1 1 100%; }
+}
 </style>

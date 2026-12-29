@@ -1,6 +1,6 @@
 <template>
   <div class="page settings">
-    <aside class="nav">
+    <aside ref="navBox" class="nav">
       <template v-for="g in NAV" :key="g.title">
         <div class="cap" style="padding:14px 11px 4px">{{ g.title }}</div>
         <div v-for="n in g.items" :key="n.id" class="item" :class="{ on: tab === n.id }" @click="tab = n.id"><Icon :name="n.icon" style="width:17px;height:17px" /><span>{{ n.name }}</span></div>
@@ -33,7 +33,7 @@
               <Row label="清除数据" hint="选中后点清除"><div class="row wrap" style="justify-content:flex-end;gap:7px"><span v-for="c in CLEAR" :key="c.id" class="chip" :class="{ on: clearPick.has(c.id) }" @click="clearPick.has(c.id) ? clearPick.delete(c.id) : clearPick.add(c.id)">{{ c.name }}</span></div><button class="btn danger" :disabled="!clearPick.size" @click="clearData">清除</button></Row>
               <Row label="缓存" :hint="cacheHint"><span class="cache-size">{{ cache ? '当前 ' + size(cache.total) : '正在统计…' }}</span><button class="btn" :class="{ spin: clearing }" :disabled="clearing" @click="clearCache">清除缓存</button></Row>
               <Row label="恢复默认设置" hint="各项设置改回默认值；源、观看记录、收藏和缓存都不动"><button class="btn defaults-btn" @click="defaultsOpen = true">恢复默认设置</button></Row>
-              <Row label="恢复出厂设置" hint="删除全部数据并重启"><button class="btn danger" @click="resetOpen = true">恢复出厂</button></Row>
+              <Row label="恢复出厂设置" :hint="IOS ? '删除全部数据并退出' : '删除全部数据并重启'"><button class="btn danger" @click="resetOpen = true">恢复出厂</button></Row>
             </div>
           </template>
 
@@ -64,8 +64,8 @@
             <div class="cap sec">站点</div>
             <div class="glass thin group">
               <Row label="内容过滤" hint="隐藏成人向分类"><Sw :model-value="s.contentFilter" @change="(v) => set('contentFilter', v)" /></Row>
-              <Row label="自动清除跑不了的源" hint="导入时清掉电脑上用不了的源、解析和直播"><Sw class="jar-sw" :model-value="s.autoDropJar !== false" @change="(v) => { set('autoDropJar', v).then(refresh); }" /></Row>
-              <Row v-if="s.autoDropJar === false" label="显示不支持的站点" hint="安卓 Jar 站点无法在电脑上运行"><Sw :model-value="s.showUnsupported" @change="(v) => set('showUnsupported', v)" /></Row>
+              <Row label="自动清除跑不了的源" :hint="`导入时清掉${HERE}上用不了的源、解析和直播`"><Sw class="jar-sw" :model-value="s.autoDropJar !== false" @change="(v) => { set('autoDropJar', v).then(refresh); }" /></Row>
+              <Row v-if="s.autoDropJar === false" label="显示不支持的站点" :hint="`安卓 Jar 站点无法在${HERE}上运行`"><Sw :model-value="s.showUnsupported" @change="(v) => set('showUnsupported', v)" /></Row>
               <Row label="请求超时" hint="秒"><label class="field sq num"><input v-model.number="s.timeout" type="number" min="5" @change="set('timeout', s.timeout)" /></label></Row>
               <Row label="搜索并发"><label class="field sq num"><input v-model.number="s.searchConcurrency" type="number" min="1" max="16" @change="set('searchConcurrency', s.searchConcurrency)" /></label></Row>
             </div>
@@ -77,10 +77,11 @@
             <div class="cap sec">播放器</div>
             <div class="glass thin group">
               <Row label="解析方式" hint="自动匹配按线路挑，超级解析全部一起试，失败会自动换"><Sel quick :model-value="s.parseName" :options="state.lib.parses.map((p) => ({ value: p.name, label: p.name }))" @change="(v) => set('parseName', v)" /></Row>
-              <Row label="外部播放器" hint="PotPlayer / VLC / mpv / IINA"><label class="field sq grow"><input v-model="s.externalPlayer" placeholder="程序路径" @change="set('externalPlayer', s.externalPlayer)" /></label><button class="btn" @click="pick('app.pickPlayer', 'externalPlayer')">选择</button></Row>
+              <Row v-if="!isMobile" label="外部播放器" hint="PotPlayer / VLC / mpv / IINA"><label class="field sq grow"><input v-model="s.externalPlayer" placeholder="程序路径" @change="set('externalPlayer', s.externalPlayer)" /></label><button class="btn" @click="pick('app.pickPlayer', 'externalPlayer')">选择</button></Row>
               <Row label="循环播放"><Sw :model-value="s.loop" @change="(v) => set('loop', v)" /></Row>
               <Row label="跳过片头 / 片尾" hint="秒"><label class="field sq num"><input v-model.number="s.skipIntro" type="number" min="0" @change="set('skipIntro', s.skipIntro)" /></label><label class="field sq num"><input v-model.number="s.skipOutro" type="number" min="0" @change="set('skipOutro', s.skipOutro)" /></label></Row>
-              <Row label="下载目录"><label class="field sq grow"><input v-model="s.downloadDir" :placeholder="'默认：' + (info.downloadDir || '下载/浮生缀影录')" @change="set('downloadDir', s.downloadDir)" /></label><button class="btn" @click="pick('app.pickDir', 'downloadDir')">选择</button></Row>
+              <Row v-if="isMobile" label="下载目录"><span class="faint path">{{ IOS ? '「文件」里的「浮生缀影录」' : info.downloadDir }}</span></Row>
+              <Row v-else label="下载目录"><label class="field sq grow"><input v-model="s.downloadDir" :placeholder="'默认：' + (info.downloadDir || '下载/浮生缀影录')" @change="set('downloadDir', s.downloadDir)" /></label><button class="btn" @click="pick('app.pickDir', 'downloadDir')">选择</button></Row>
             </div>
             <div class="cap sec">去广告与嗅探</div>
             <div class="glass thin group">
@@ -135,33 +136,37 @@
             <div class="cap sec">爬虫</div>
             <div class="glass thin group">
               <Row label="JS 库镜像" hint="缺少 assets://js/lib 里的库时从这里下载"><label class="field sq grow"><input v-model="s.jsLibMirror" placeholder="多个地址用空格分隔" @change="set('jsLibMirror', s.jsLibMirror)" /></label></Row>
-              <Row label="Python" :hint="info.pythonBundled ? '程序自带 Python 和常用依赖，Python 爬虫直接能用；脚本用到没带的模块会自动补装' : info.python ? '用的是电脑上的：' + info.python + '；脚本缺模块时会自动补装' : '这个系统的版本没有自带 Python，装一个 Python 3 就能用 Python 爬虫'"><label class="field sq grow"><input v-model="s.pythonPath" :placeholder="info.pythonBundled ? '留空用程序自带的' : '留空自动查找'" @change="set('pythonPath', s.pythonPath).then(loadInfo)" /></label><button v-if="!info.pythonBundled" class="btn" :class="{ spin: pipBusy }" @click="installPy">安装依赖</button></Row>
+              <Row v-if="isMobile" label="Python" hint="自带 Python 和常用依赖；脚本用到没带的模块会自动补装"><span class="faint">{{ IOS ? '3.13' : '3.12' }}</span></Row>
+              <Row v-else label="Python" :hint="info.pythonBundled ? '程序自带 Python 和常用依赖，Python 爬虫直接能用；脚本用到没带的模块会自动补装' : info.python ? '用的是电脑上的：' + info.python + '；脚本缺模块时会自动补装' : '这个系统的版本没有自带 Python，装一个 Python 3 就能用 Python 爬虫'"><label class="field sq grow"><input v-model="s.pythonPath" :placeholder="info.pythonBundled ? '留空用程序自带的' : '留空自动查找'" @change="set('pythonPath', s.pythonPath).then(loadInfo)" /></label><button v-if="!info.pythonBundled" class="btn" :class="{ spin: pipBusy }" @click="installPy">安装依赖</button></Row>
             </div>
           </template>
 
           <!-- 系统 -->
           <template v-else-if="tab === 'sys'">
             <div class="h1">系统</div>
-            <div class="cap sec">行为</div>
-            <div class="glass thin group">
-              <Row label="老板键" hint="全局快捷键：一键隐藏并静音"><label class="field sq" style="width:210px"><input :value="s.bossKey" placeholder="点这里后按下组合键" readonly @keydown.prevent="captureKey" /></label><button v-if="s.bossKey" class="btn icon sm ghost" @click="set('bossKey', '')"><Icon name="close" /></button></Row>
-              <Row label="开机自启"><Sw :model-value="s.autoLaunch" @change="(v) => set('autoLaunch', v)" /></Row>
-              <Row label="托盘图标"><Sw :model-value="s.tray" @change="(v) => set('tray', v)" /></Row>
-              <Row label="关闭时最小化到托盘"><Sw :model-value="s.closeToTray" @change="(v) => set('closeToTray', v)" /></Row>
-              <Row label="记住窗口位置"><Sw :model-value="s.rememberWindow" @change="(v) => set('rememberWindow', v)" /></Row>
-              <Row label="硬件加速" hint="重启后生效"><Sw :model-value="s.hardwareAcceleration" @change="(v) => set('hardwareAcceleration', v)" /></Row>
-              <Row label="调试模式" hint="启动时打开开发者工具"><Sw :model-value="s.debug" @change="(v) => set('debug', v)" /></Row>
-            </div>
+            <!-- 窗口、托盘、快捷键：手机上没有这些 -->
+            <template v-if="!isMobile">
+              <div class="cap sec">行为</div>
+              <div class="glass thin group">
+                <Row label="老板键" hint="全局快捷键：一键隐藏并静音"><label class="field sq" style="width:210px"><input :value="s.bossKey" placeholder="点这里后按下组合键" readonly @keydown.prevent="captureKey" /></label><button v-if="s.bossKey" class="btn icon sm ghost" @click="set('bossKey', '')"><Icon name="close" /></button></Row>
+                <Row label="开机自启"><Sw :model-value="s.autoLaunch" @change="(v) => set('autoLaunch', v)" /></Row>
+                <Row label="托盘图标"><Sw :model-value="s.tray" @change="(v) => set('tray', v)" /></Row>
+                <Row label="关闭时最小化到托盘"><Sw :model-value="s.closeToTray" @change="(v) => set('closeToTray', v)" /></Row>
+                <Row label="记住窗口位置"><Sw :model-value="s.rememberWindow" @change="(v) => set('rememberWindow', v)" /></Row>
+                <Row label="硬件加速" hint="重启后生效"><Sw :model-value="s.hardwareAcceleration" @change="(v) => set('hardwareAcceleration', v)" /></Row>
+                <Row label="调试模式" hint="启动时打开开发者工具"><Sw :model-value="s.debug" @change="(v) => set('debug', v)" /></Row>
+              </div>
+            </template>
             <div class="cap sec">其他</div>
             <div class="glass thin group">
-              <Row label="数据目录" :hint="info.dataLocal ? '所有数据都存在程序自己的文件夹里，不往别处写' : ''"><span class="faint ell mono grow" style="text-align:right">{{ info.dataDir }}</span><button class="btn" @click="call('app.openDataDir')">打开</button></Row>
-              <Row label="重启应用"><button class="btn" @click="call('app.relaunch')">立即重启</button></Row>
+              <Row v-if="!isMobile" label="数据目录" :hint="info.dataLocal ? '所有数据都存在程序自己的文件夹里，不往别处写' : ''"><span class="faint ell mono grow" style="text-align:right">{{ info.dataDir }}</span><button v-if="!isMobile" class="btn" @click="call('app.openDataDir')">打开</button></Row>
+              <Row v-if="!IOS" label="重启应用"><button class="btn" @click="call('app.relaunch')">立即重启</button></Row>
             </div>
           </template>
 
           <!-- 日志 -->
           <template v-else-if="tab === 'log'">
-            <div class="row"><div class="h1 grow">日志</div><Seg v-model="logLevel" sm :items="[{ value: '', label: '全部' }, { value: 'warn', label: '警告' }, { value: 'error', label: '错误' }]" /><button class="btn" @click="copyLogs"><Icon name="copy" />复制</button><button class="btn" @click="clearLogs"><Icon name="trash" />清空</button></div>
+            <div class="row log-head"><div class="h1 grow">日志</div><Seg v-model="logLevel" sm :items="[{ value: '', label: '全部' }, { value: 'warn', label: '警告' }, { value: 'error', label: '错误' }]" /><button class="btn" @click="copyLogs"><Icon name="copy" />复制</button><button class="btn" @click="clearLogs"><Icon name="trash" />清空</button></div>
             <div ref="logBox" class="glass thin logs"><div v-for="(l, i) in shownLogs" :key="i" class="log" :class="l.level"><span class="faint">{{ time(l.t) }}</span> <b>{{ l.tag }}</b> {{ l.msg }}</div><div v-if="!shownLogs.length" class="faint">暂无日志</div></div>
           </template>
 
@@ -171,8 +176,11 @@
             <div class="cap sec">版本</div>
             <div class="glass thin group">
               <Row label="浮生缀影录"><span class="muted">{{ info.version }}</span></Row>
-              <Row label="Electron"><span class="muted">{{ info.electron }}</span></Row>
-              <Row label="Chromium"><span class="muted">{{ info.chrome }}</span></Row>
+              <template v-if="!isMobile">
+                <Row label="Electron"><span class="muted">{{ info.electron }}</span></Row>
+                <Row label="Chromium"><span class="muted">{{ info.chrome }}</span></Row>
+              </template>
+              <Row v-else-if="!IOS" label="WebView"><span class="muted">{{ WEBVIEW }}</span></Row>
               <Row label="使用须知"><button class="btn" @click="setSetting({ disclaimerAgreed: false })">再看一遍</button></Row>
             </div>
             <div class="cap sec">许可</div>
@@ -189,15 +197,15 @@
     </Sheet>
 
     <Sheet :open="resetOpen" title="恢复出厂设置" :width="420" @close="resetOpen = false">
-      <p class="muted">会删除所有的源、设置、历史和收藏，然后重启应用。这个操作无法撤销。</p>
-      <template #foot><button class="btn" @click="resetOpen = false">取消</button><button class="btn danger" @click="call('data.factoryReset')">删除并重启</button></template>
+      <p class="muted">会删除所有的源、设置、历史和收藏，然后{{ IOS ? '退出应用' : '重启应用' }}。这个操作无法撤销。</p>
+      <template #foot><button class="btn" @click="resetOpen = false">取消</button><button class="btn danger" @click="call('data.factoryReset')">{{ IOS ? '删除并退出' : '删除并重启' }}</button></template>
     </Sheet>
   </div>
 </template>
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import { state, call, on, toast, errMsg, refresh, setSetting } from '../lib/store.js';
+import { state, call, on, toast, errMsg, refresh, setSetting, isMobile, platform, HERE } from '../lib/store.js';
 import Icon from '../components/Icon.vue';
 import Seg from '../components/Seg.vue';
 import Sel from '../components/Sel.vue';
@@ -206,12 +214,15 @@ import Row from '../components/Row.vue';
 import Sheet from '../components/Sheet.vue';
 import Lab from './Lab.vue';
 
+const IOS = platform === 'ios'; // 苹果不让程序自己重新打开
 const NAV = [
-  { title: '偏好', items: [{ id: 'look', name: '外观', icon: 'palette' }, { id: 'film', name: '影视', icon: 'film' }, { id: 'play', name: '播放', icon: 'play' }, { id: 'livecfg', name: '直播', icon: 'live' }, { id: 'net', name: '网络', icon: 'globe' }, { id: 'sys', name: '系统', icon: 'gear' }] },
+  { title: '偏好', items: [{ id: 'look', name: '外观', icon: 'palette' }, { id: 'film', name: '影视', icon: 'film' }, { id: 'play', name: '播放', icon: 'play' }, { id: 'livecfg', name: '直播', icon: 'live' }, { id: 'net', name: '网络', icon: 'globe' }, { id: 'sys', name: '系统', icon: 'gear' }].filter((x) => !IOS || x.id !== 'sys') }, // iPhone 上这一页没有能设的
   { title: '其他', items: [{ id: 'lab', name: '实验室', icon: 'lab' }, { id: 'data', name: '数据', icon: 'database' }, { id: 'log', name: '日志', icon: 'terminal' }, { id: 'about', name: '关于', icon: 'info' }] },
 ];
 const CLEAR = [{ id: 'site', name: '影视源' }, { id: 'parse', name: '解析源' }, { id: 'live', name: '直播源' }, { id: 'extra', name: '广告与嗅探规则' }, { id: 'history', name: '观看历史' }, { id: 'favorites', name: '收藏' }, { id: 'searches', name: '搜索记录' }];
 const tab = ref('look');
+const navBox = ref(null);
+const WEBVIEW = (/Chrome\/([\d.]+)/.exec(navigator.userAgent) || [])[1] || '';
 const s = reactive(JSON.parse(JSON.stringify(Object.assign({ sync: {}, barrage: { support: [] }, proxy: {}, sniffer: {} }, state.settings))));
 const info = ref({});
 const catStats = reactive({ total: 0, done: 0, failed: 0, updating: false, time: 0 });
@@ -287,6 +298,8 @@ async function clearLogs() { await call('log.clear'); logs.value = []; }
 async function copyLogs() { await call('app.copy', shownLogs.value.map((l) => `${time(l.t)} [${l.level}] ${l.tag} ${l.msg}`).join('\n')); toast('已复制', 'ok'); }
 
 watch(tab, async (t) => {
+  // 手机上分类是一排：点了靠边的那个，顺手挪到看得全的地方
+  nextTick(() => { const n = navBox.value; const el = n && n.querySelector('.item.on'); if (el && n.scrollWidth > n.clientWidth + 4) n.scrollTo({ left: el.offsetLeft - (n.clientWidth - el.offsetWidth) / 2, behavior: 'smooth' }); });
   if (t === 'log') { logs.value = await call('log.all'); await nextTick(); if (logBox.value) logBox.value.scrollTop = logBox.value.scrollHeight; }
   if (t === 'net' || t === 'sys' || t === 'about') loadInfo();
   if (t === 'data') loadCache();
@@ -319,6 +332,7 @@ onBeforeUnmount(() => { if (off) off(); if (offCat) offCat(); if (offMuseum) off
 .pane:has(.lab) { max-width: 1040px; }
 .sec { margin: 24px 2px 8px; }
 .num { width: 86px; }
+.path { font-size: 12.5px; text-align: right; word-break: break-all; }
 .cache-size { font-variant-numeric: tabular-nums; margin-right: 6px; font-weight: 600; white-space: nowrap; }
 .swatch { width: 26px; height: 26px; border-radius: 50%; border: 0; cursor: pointer; background: var(--c); transition: transform var(--t) var(--spring), box-shadow var(--t) var(--out); }
 .swatch.neutral { background: linear-gradient(135deg, #fff 50%, #1d1d1f 50%); box-shadow: inset 0 0 0 1px var(--line); }
@@ -328,4 +342,24 @@ onBeforeUnmount(() => { if (off) off(); if (offCat) offCat(); if (offMuseum) off
 .log { white-space: pre-wrap; word-break: break-all; }
 .log.warn { color: var(--warn); }
 .log.error { color: var(--danger); }
+/* 手机竖屏：分类放到上面，一排左右滑；放得下的一行摆完，放不下的控件换到说明下面 */
+@media (max-width: 720px) {
+  .settings { flex-direction: column; gap: 4px; padding-bottom: 0 !important; }
+  .nav { width: auto; align-self: stretch; display: flex; gap: 2px; margin: 0 calc(-1 * var(--pad)); padding: 0 calc(var(--pad) - 4px) 6px; overflow: auto hidden; scrollbar-width: none; }
+  .nav::-webkit-scrollbar { display: none; }
+  .nav .cap { display: none; }
+  .nav .item { flex: none; gap: 6px; padding-inline: 12px; }
+  .body { margin: 0 calc(-1 * var(--pad)); padding: 6px var(--pad) calc(40px + var(--sab, 0px)); }
+  .pane > .h1 + .group { margin-top: 12px; }
+  .sec { margin-top: 18px; }
+  .body :deep(.line .lab) { flex: 1 1 0; width: auto; min-width: 72px; }
+  .body :deep(.line .lab + .row) { flex: 0 0 auto; max-width: 62%; }
+  .body :deep(.line .lab + .row .row) { justify-content: flex-start !important; }
+  .body :deep(.group > .line:has(.field.grow, .seg, .slider, .chip, .btn + .btn)) { flex-wrap: wrap; gap: 8px 12px; }
+  .body :deep(.group > .line:has(.field.grow, .seg, .slider, .chip, .btn + .btn) .lab) { flex: 1 1 100%; }
+  .body :deep(.group > .line:has(.field.grow, .seg, .slider, .chip, .btn + .btn) .lab + .row) { flex: 1 1 100%; max-width: 100%; flex-wrap: wrap; justify-content: flex-start !important; }
+  .log-head { flex-wrap: wrap; }
+  .log-head .h1 { flex: 1 1 100%; }
+  .logs { height: auto; min-height: 50vh; }
+}
 </style>

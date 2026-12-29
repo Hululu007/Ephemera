@@ -36,6 +36,7 @@ const ROOT = path.join(__dirname, '..', '..');
 const RES = path.join(ROOT, 'resources').replace('app.asar', 'app.asar.unpacked');
 const PKG = require(path.join(ROOT, 'package.json'));
 const APP_NAME = '浮生缀影录';
+const MOBILE = /^(android|ios)$/.test(process.platform);
 
 // 数据都存在项目文件夹的 data 里（见 datadir.js），浏览器内核的缓存、本地存储也放进去，不往系统别的地方写
 const datadir = require('./datadir');
@@ -139,7 +140,7 @@ function filterAdult(result) {
 }
 
 /** 没有另外指定的话，下载的视频也放在数据文件夹里 */
-const defaultDownloadDir = () => (WHERE.local ? path.join(store.dataDir, 'downloads') : path.join(app.getPath('downloads'), APP_NAME));
+const defaultDownloadDir = () => (WHERE.local ? path.join(store.dataDir, 'downloads') : process.platform === 'ios' ? app.getPath('downloads') : path.join(app.getPath('downloads'), APP_NAME)); // iPhone 上「文件」里本来就有一个以程序名命名的文件夹
 
 /** 首页两栏和博物馆第一屏的海报先取回来放在本机：界面要的时候直接就有（隔一阵最多做一次） */
 let warmTimer = null;
@@ -215,7 +216,9 @@ async function resolvePlay({ siteKey, flag, id, parseName, skip }) {
   return promise;
 }
 
-function openExternal({ src, title }) {
+function openExternal({ src, url, title }) {
+  // 手机上弹出系统的「用哪个应用打开」。iPhone 切到别的应用后自己会停下来，转发不了，给的是原来的地址
+  if (MOBILE) return shell.openVideo({ src: process.platform === 'ios' && url ? url : src, title: title || '' });
   const p = (store.settings().externalPlayer || '').trim();
   if (!p) throw new Error('还没有设置外部播放器，请到「设置 → 播放」选择 PotPlayer、VLC、mpv 或 IINA');
   let child;
@@ -339,7 +342,7 @@ const api = {
   // 自动部署：链接或本地文件 → 判断类型 → 加进源库 → 检测能不能用
   'lib.deploy': async (input, opts) => {
     const r = await deployer.deploy(input, opts || {});
-    if (r.kind !== 'depot') { rebuild(); if (droppedJar) { r.dropped = (r.dropped || 0) + droppedJar; r.message += `；${droppedJar} 个安卓 Jar 源电脑上跑不了，已自动清除`; } }
+    if (r.kind !== 'depot') { rebuild(); if (droppedJar) { r.dropped = (r.dropped || 0) + droppedJar; r.message += `；${droppedJar} 个安卓 Jar 源${MOBILE ? '这台设备' : '电脑'}上跑不了，已自动清除`; } }
     if (r.kind === 'site' && !r.existed && r.item.supported !== false) {
       r.check = await api['lib.check'](r.item.id);
       if (!r.check.ok) r.message += `，但检测没通过：${r.check.msg}`;
@@ -841,6 +844,7 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.on('before-quit', () => { quitting = true; });
   app.on('will-quit', () => { globalShortcut.unregisterAll(); store.flush(); catalog.save(); museum.save(); cast.stopRelay(); lan.stop(); });
+  app.on('mobile-save', () => { store.flush(); catalog.save(); museum.save(); }); // 切到后台时系统随时可能收走程序：先把没存的存好
   app.on('window-all-closed', () => {
     if (process.env.EPHEMERA_HEADLESS) return;
     store.flush();

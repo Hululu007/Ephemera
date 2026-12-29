@@ -4,15 +4,27 @@
 
 # Ephemera · 浮生缀影录
 
-A desktop video player for TVBox, CatVod and drpy sources
+A video player for TVBox, CatVod and drpy sources
 
-Windows · macOS · Linux
+Windows · macOS · Linux · Android · iPhone
 
 [简体中文](README.md) ｜ **English**
 
 </div>
 
 The app interface is in Simplified Chinese.
+
+## Download
+
+[Latest release](https://github.com/JiuZhoShuKou/Ephemera/releases/latest)
+
+| System | Requirements | File |
+| --- | --- | --- |
+| Windows | 10 or later, x64 | `win-x64-setup.exe` |
+| macOS | 13 or later, Apple silicon or Intel | `mac-arm64.zip`, `mac-x64.zip` |
+| Linux | x64 | `linux-x86_64.AppImage` |
+| Android | 8.0 or later, 64-bit; WebView 107 or later | `android-arm64.apk` |
+| iPhone, iPad | iOS 16.4 or later | `ios.ipa`, signed by the user before installation |
 
 ## Library
 
@@ -56,13 +68,13 @@ A local film and TV database that works without any source. Opening a title look
 | Intro and outro | Skip by seconds, or set from the current position |
 | Ad removal | Source rules and detection of inserted m3u8 segments |
 | Display | Full screen, picture-in-picture |
-| External players | PotPlayer, VLC, mpv, IINA |
+| External players | Windows, macOS, Linux: PotPlayer, VLC, mpv, IINA; Android: system app chooser; iPhone: VLC, Infuse, nPlayer, SenPlayer |
 
 **Resolving**　JSON endpoints, web page sniffing and concurrent endpoints. Endpoints are matched by video platform, returned addresses are verified, and the last working endpoint is remembered. Default timeouts: 30 seconds for loading, 20 seconds for sniffing.
 
 **Danmaku**　Custom endpoint and fields; 20%–100% opacity; quarter, half, three-quarter or full-screen area.
 
-**Casting**　DLNA, with pause, resume, stop and position handover. Streams that require request headers are relayed by the computer.
+**Casting**　DLNA, with pause, resume, stop and position handover. Streams that require request headers are relayed by the player.
 
 **Downloads**　Merges m3u8 segments with AES-128 decryption; MP4 files are downloaded directly.
 
@@ -84,12 +96,12 @@ Paste a link, drop a file or scan a folder (up to 3,000 files at a time). Types 
 | Scripts | JavaScript (drpy2, CatVodOpen, ES modules), Python |
 | Other | Resolver endpoints, live playlists |
 
-The Windows and macOS builds include Python 3.12 and common packages; missing modules are installed automatically. Android Jar sources cannot run on desktop and are removed by default.
+All builds except Linux include Python (3.13 on iPhone, 3.12 elsewhere) and common packages; missing modules are installed automatically. Jar sources cannot run and are removed by default.
 
 ## Local network access
 
 - Open the library on a phone or tablet by QR code, or by address and a four-digit code; default port 9980
-- Library, search, playback, history and favorites, with records shared with the computer
+- Library, search, playback, history and favorites, with records shared with the device running the player
 - Local addresses only, off by default; the code changes each time access is turned on
 
 ## History and favorites
@@ -104,7 +116,7 @@ The Windows and macOS builds include Python 3.12 and common packages; missing mo
 | Material | Glass navigation, overlays and controls, with edge refraction and highlights |
 | Background | Flowing light, colored by the current poster |
 | Motion | Cross-fading pages, stretching sliders, press ripples, pointer-tilted posters |
-| Layout | One interface for desktop and mobile browsers, adapted to narrow screens |
+| Layout | One interface for all systems and mobile browsers, adapted to narrow screens; no edge refraction on iPhone or in mobile browsers |
 
 ## Settings
 
@@ -112,7 +124,7 @@ The Windows and macOS builds include Python 3.12 and common packages; missing mo
 | --- | --- |
 | Appearance | Dark, light or system; 90%, 100%, 110% or 125% scale |
 | Network | System proxy, custom proxy (HTTP, SOCKS5) or direct; DNS over HTTPS; custom User-Agent; local proxy port 9978 by default |
-| System | Boss key (hide and mute), launch at startup, tray, window position, hardware acceleration |
+| System | Boss key (hide and mute), launch at startup, tray, window position, hardware acceleration (Windows, macOS, Linux) |
 | Data | Local import and export, WebDAV backup and restore, cache cleanup, reset to defaults |
 
 ## Lab
@@ -139,6 +151,16 @@ Available hash and encryption algorithms depend on the runtime.
 | `F` | Full screen |
 | `N` | Next episode |
 | `Esc` | Leave playback |
+
+## Mobile
+
+| Item | Android | iPhone |
+| --- | --- | --- |
+| Features | Same as desktop, without window, tray and keyboard shortcuts | Same |
+| Back | System back button or gesture | Swipe right from the left edge |
+| Full screen | Rotates to match the video | Same |
+| Downloads | Download/浮生缀影录 | 浮生缀影录 in the Files app |
+| Background | Downloads, casting and local network access keep running | Must stay in the foreground |
 
 ## Run from source
 

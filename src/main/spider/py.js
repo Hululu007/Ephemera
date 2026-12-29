@@ -13,6 +13,7 @@ const MAX = 4;
 /** 程序自带的 Python（打包时放进 resources/pyrt）：Windows x64、Mac（Apple 芯片和 Intel 各一份） */
 function bundledPython(resDir, platform = process.platform, arch = process.arch) {
   if (!resDir) return null;
+  if (platform === 'android' || platform === 'ios') return 'python'; // 编在安装包里，由 mobile/node/child_process.js 起
   let exe = '';
   if (platform === 'win32' && arch === 'x64') exe = path.join(resDir, 'pyrt', 'win-x64', 'python', 'python.exe');
   else if (platform === 'darwin' && (arch === 'arm64' || arch === 'x64')) exe = path.join(resDir, 'pyrt', 'darwin-' + arch, 'python', 'bin', 'python3');
@@ -150,17 +151,20 @@ class PyManager {
     return p;
   }
 
-  /** 脚本缺模块时自动补装一次，再重来 */
-  async run(site, method, args, timeout) {
+  /** 脚本缺模块时自动补装，再重来；缺好几个就一个个补 */
+  async run(site, method, args, timeout, tried = []) {
+    const p = this.get(site);
     try {
-      return await this.get(site).call(method, args, timeout);
+      return await p.call(method, args, timeout);
     } catch (e) {
+      // 同时有别的调用发现缺模块，补装好把进程换掉了：在新的进程上再来
+      if (p.replaced && tried.length < 8) return this.run(site, method, args, timeout, tried.concat(''));
       const m = /No module named ['"]([A-Za-z0-9_]+)/.exec(e.message || '');
-      if (!m || !(await this.addModule(m[1]))) throw e;
+      if (!m || tried.includes(m[1]) || tried.length >= 8 || !(await this.addModule(m[1]))) throw e;
       const k = site.key + '|' + site.api;
       const old = this.procs.get(k);
-      if (old) { old.kill(); this.procs.delete(k); }
-      return this.get(site).call(method, args, timeout);
+      if (old && old === p) { old.replaced = true; old.kill(); this.procs.delete(k); }
+      return this.run(site, method, args, timeout, tried.concat(m[1]));
     }
   }
 
@@ -177,7 +181,11 @@ class PyManager {
         await pipInstall(py, [PIP_NAME[name] || name], dir);
         log.info('Python', '模块 ' + name + ' 装好了');
         return true;
-      } catch (e) { log.warn('Python', '模块 ' + name + ' 自动安装失败：' + e.message); return false; }
+      } catch (e) {
+        log.warn('Python', '模块 ' + name + ' 自动安装失败：' + e.message);
+        setTimeout(() => this.mods.delete(name), 30000).unref(); // 可能只是一时没有网络：过一会儿可以再试
+        return false;
+      }
     })();
     this.mods.set(name, job);
     return job;

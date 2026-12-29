@@ -7,8 +7,6 @@ const path = require('path');
 const crypto = require('crypto');
 const { fileURLToPath } = require('url');
 const iconv = require('iconv-lite');
-const { newQuickJSWASMModuleFromVariant } = require('quickjs-emscripten-core');
-const RELEASE_SYNC = require('@jitl/quickjs-wasmfile-release-sync');
 const { Parser, joinUrl } = require('./parser');
 const C = require('./crypto');
 
@@ -397,7 +395,11 @@ function setDeadline(ms) {
 
 async function init() {
   setDeadline(120000);
-  QJS = await newQuickJSWASMModuleFromVariant(RELEASE_SYNC.default || RELEASE_SYNC);
+  if (typeof WebAssembly === 'undefined') QJS = require('./vm-engine'); // iPhone 上没有
+  else {
+    const RELEASE_SYNC = require('@jitl/quickjs-wasmfile-release-sync');
+    QJS = await require('quickjs-emscripten-core').newQuickJSWASMModuleFromVariant(RELEASE_SYNC.default || RELEASE_SYNC);
+  }
   rt = QJS.newRuntime();
   rt.setMemoryLimit(1024 * 1024 * 1024);
   rt.setInterruptHandler(() => Date.now() > deadline);
@@ -428,7 +430,7 @@ if (!globalThis.__JS_SPIDER__) {
     globalThis.__JS_SPIDER__ = typeof spider.default === 'function' ? spider.default() : spider.default;
   }
 }`;
-  const r = vm.evalCode(wrapper, W.api + '#spider', { type: 'module' });
+  const r = vm.evalModule ? await vm.evalModule(wrapper, W.api + '#spider') : vm.evalCode(wrapper, W.api + '#spider', { type: 'module' });
   if (r.error) { const e = errorFrom(r.error); r.error.dispose(); throw e; }
   const v = settle(r.value);
   v.dispose();

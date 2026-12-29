@@ -82,9 +82,11 @@
     <!-- 浏览器里：和电脑的连接断了，说一声 -->
     <Transition name="pop"><div v-if="state.offline" class="offline glass strong"><span class="spinner s"></span>和电脑的连接断开了，正在重连</div></Transition>
 
-    <TransitionGroup name="toast" tag="div" class="toasts">
-      <div v-for="t in state.toasts" :key="t.id" class="toast glass strong" :class="t.type"><span v-ink>{{ t.msg }}</span></div>
-    </TransitionGroup>
+    <Teleport :to="state.full" :disabled="!state.full">
+      <TransitionGroup name="toast" tag="div" class="toasts">
+        <div v-for="t in state.toasts" :key="t.id" class="toast glass strong" :class="t.type"><span v-ink>{{ t.msg }}</span></div>
+      </TransitionGroup>
+    </Teleport>
 
     <Transition name="sheet">
       <div v-if="dragging" class="scrim dropzone"><div class="sheet-body glass strong drop-card"><Icon name="download" /><b>松开，添加到源管理</b><span class="muted">文件或整个文件夹都可以：配置、JS / Python 爬虫、drpy 规则、直播列表</span></div></div>
@@ -103,7 +105,7 @@
 
 <script setup>
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import { state, call, on, refresh, toast, errMsg, setSetting, applyTheme, openSearch, openPlay, closeOverlay, switchView, platform, isWeb } from './lib/store.js';
+import { state, call, on, refresh, toast, errMsg, setSetting, applyTheme, openSearch, openPlay, closeOverlay, switchView, platform, isWeb, isMobile, goBack } from './lib/store.js';
 import Icon from './components/Icon.vue';
 import Pop from './components/Pop.vue';
 import Seg from './components/Seg.vue';
@@ -236,7 +238,7 @@ function onDrop(e) {
 }
 
 // 窗口按钮的颜色：深色主题或压在大图上时用白色
-watch([clear, () => state.dark, () => state.ready], () => { if (state.ready && !isWeb) call('win.overlay', state.dark || clear.value).catch(() => {}); });
+watch([clear, () => state.dark, () => state.ready], () => { if (state.ready && !isWeb) call('win.overlay', state.dark || clear.value).catch(() => {}); }, { immediate: isMobile }); // 手机上是状态栏的字
 
 // 手机上习惯用「返回」手势关掉播放页、搜索页：打开时在浏览器的历史里记一笔，返回时关掉它，而不是直接退出网页
 function onPop() { if (state.overlay) closeOverlay(); }
@@ -247,10 +249,24 @@ if (isWeb) {
   });
 }
 
+// 安卓的返回键、苹果从左边缘往右滑（由系统那一侧调用）：从最上面一层开始，一次退一步；退到首页再按就回桌面
+if (isMobile) {
+  window.__back = () => {
+    const layer = [...document.querySelectorAll('.popover, .scrim')].some((e) => !/-leave-active/.test(e.className));
+    if (layer && state.settings.disclaimerAgreed) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return true; }
+    if (!state.ready || layer) return false;
+    if (searchOpen.value) { closePanel(); searchInput.value.blur(); return true; }
+    if (goBack()) return true;
+    if (state.overlay) { closeOverlay(); return true; }
+    if (state.view !== 'film') { go('film'); return true; }
+    return false;
+  };
+}
+
 const offs = [];
 onMounted(async () => {
-  // 浏览器里这些已经跟着页面一起到了（见 lib/store.js），不用再取一遍
-  if (!(isWeb && state.ready)) { try { await refresh(); } catch (e) { toast(errMsg(e), 'error'); } }
+  // 浏览器里、手机版这些已经跟着页面一起到了（见 lib/store.js），不用再取一遍
+  if (!state.ready) { try { await refresh(); } catch (e) { toast(errMsg(e), 'error'); } }
   applyTheme();
   state.ready = true;
   if (!isWeb && !state.lib.sites.length && !state.lib.lives.length) state.view = 'sources';
@@ -267,7 +283,7 @@ onMounted(async () => {
   // 同时管着「进场的淡入只演一层」（lib/enter.js）
   viewWatch = watchEnter(stage.value.closest('.app'), stage.value);
   // 手机上刚打开时整个界面一起淡入：里面的同样不再各演各的
-  if (isWeb) finishInside(stage.value.closest('.app'));
+  if (isWeb || isMobile) finishInside(stage.value.closest('.app'));
   // 各个页面的代码趁空闲先装好，点过去的时候不用等
   const warm = () => { for (const load of [() => import('./views/Play.vue'), () => import('./views/Moment.vue'), () => import('./views/SearchView.vue')].concat(isWeb ? [] : [() => import('./views/Sources.vue'), () => import('./views/Lab.vue'), () => import('./views/Settings.vue'), () => import('./views/Live.vue')])) load().catch(() => {}); };
   if (window.requestIdleCallback) window.requestIdleCallback(warm, { timeout: 1200 }); else setTimeout(warm, 500);
@@ -286,6 +302,8 @@ onBeforeUnmount(() => { if (viewWatch) viewWatch(); offs.forEach((f) => f()); do
 .topbar::before { content: ''; position: absolute; inset: 0 0 -36px; pointer-events: none; z-index: -1; backdrop-filter: blur(16px); background: linear-gradient(color-mix(in srgb, var(--bg) 50%, transparent), transparent); -webkit-mask-image: linear-gradient(#000 34%, transparent); mask-image: linear-gradient(#000 34%, transparent); transition: opacity var(--t) var(--flow); }
 .topbar.clear::before { opacity: 0; }
 .topbar > * { pointer-events: auto; }
+/* 播放器自己铺满整页的时候（iPhone 版、iPhone 的浏览器）：顶栏让开 */
+.app:has(.pl.fill) .topbar { visibility: hidden; }
 .tabs.seg.tabbar.lens { backdrop-filter: url(#lens-bar) blur(5px) saturate(190%) brightness(1.08); }
 .no-lens .tabs.seg.tabbar.lens { backdrop-filter: var(--g-blur); }
 
@@ -330,24 +348,39 @@ onBeforeUnmount(() => { if (viewWatch) viewWatch(); offs.forEach((f) => f()); do
 .drop-card svg { width: 34px; height: 34px; margin-bottom: 4px; }
 .drop-card b { font: 600 19px var(--display); }
 
-/* ---------- 浏览器里（局域网访问） ----------
-   校验码页之后是一个转圈的等待画面，界面起来的时候接着它淡入，不是一下子跳出来 */
-.app.web { animation: viewfade var(--t-view) var(--fade) backwards; }
+/* ---------- 浏览器里（局域网访问）、手机版 ----------
+   浏览器里校验码页之后是一个转圈的等待画面，手机版点开后先是和主题一样的底色：
+   界面什么时候到就什么时候接着淡入，不是一下子跳出来，也不多等 */
+.app.web, .app.android, .app.ios { animation: viewfade var(--t-view) var(--fade) backwards; }
 /* 没有系统的窗口按钮，顶栏右边不用留位置 */
 .web .topbar { padding: 0 calc(var(--pad) - 6px); }
 .web .titlebar { display: none; }
+
+/* ---------- 手机版 ----------
+   状态栏、导航条、刘海占掉的地方（--sat 等由系统那一侧量好）都让出来，画面照样铺满 */
+.mobile .topbar { padding: var(--sat, 0px) calc(var(--pad) - 6px) 0; }
+.mobile .titlebar { display: none; }
+.mobile .page, .mobile .overlay { padding-bottom: calc(48px + var(--sab, 0px)); }
+.mobile .toasts { bottom: calc(28px + var(--sab, 0px)); }
 
 /* ---------- 手机竖屏：同一套顶栏，收窄 ---------- */
 @media (max-width: 720px) {
   .topbar { padding: 0 calc(var(--pad) - 4px); gap: 8px; }
   .web .topbar { padding: 0 calc(var(--pad) - 4px); }
+  .mobile .topbar { padding: var(--sat, 0px) calc(var(--pad) - 4px) 0; }
+  /* 手机版右边多几个按钮：导航按屏幕宽度收紧，再放不下就左右滑 */
+  .mobile .topbar .tabs { min-width: 0; overflow: auto hidden; scrollbar-width: none; }
+  .mobile .topbar .tabs::-webkit-scrollbar { display: none; }
+  .mobile .topbar .tabs .seg-item { padding: 0 clamp(8px, calc((100vw - 300px) / 7), 14px); }
+  .mobile .topbar .tools-wrap { flex: none; }
   /* 点开搜索时整条让给它，导航先收起来 */
   .topbar.searching .tabs { display: none; }
-  .topbar.searching .tools-wrap, .topbar.searching .tools { flex: 1; min-width: 0; }
+  .topbar.searching .tools-wrap, .topbar.searching .tools { flex: 1 !important; min-width: 0; }
   .topbar.searching .tools .search.open { flex: 1; width: auto; }
   .search-panel { position: fixed; top: calc(var(--bar) + 2px); left: calc(var(--pad) - 4px); right: calc(var(--pad) - 4px); width: auto; max-height: 72vh; transform-origin: 50% 0; }
   .hot-grid { grid-template-columns: 1fr; }
   .page, .overlay { padding: calc(var(--bar) + 10px) var(--pad) 40px; scroll-behavior: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .mobile .page, .mobile .overlay { padding-bottom: calc(40px + var(--sab, 0px)); }
   .toasts { bottom: 18px; width: calc(100vw - 2 * var(--pad)); }
   .toast { max-width: 100%; padding: 10px 16px; white-space: normal; text-align: center; border-radius: 18px; }
 }

@@ -1,6 +1,6 @@
 <template>
   <span ref="anchor" class="pop-anchor" @click="toggle"><slot :open="open" /></span>
-  <Teleport to="body">
+  <Teleport :to="state.full || 'body'">
     <Transition name="pop">
       <div v-if="open" ref="panel" class="popover glass strong" :class="{ quick }" :style="style" @click="onPanelClick"><slot name="content" :close="close" /></div>
     </Transition>
@@ -12,6 +12,7 @@
 <script setup>
 // 弹出层：从触发元素处弹性展开
 import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { state } from '../lib/store.js';
 
 const props = defineProps({ placement: { type: String, default: 'bottom-start' }, width: [Number, String], keep: Boolean, quick: Boolean, warm: Boolean });
 const emit = defineEmits(['open', 'close']);
@@ -40,12 +41,18 @@ function place() {
   style['--oy'] = top < a.top ? '100%' : '0%';
 }
 
+// 手机转方向、控制条正在滑进来时，按钮还没停在最后的位置：等它停下再对一次
+let settleTimer = 0;
+function settle() { place(); clearTimeout(settleTimer); settleTimer = setTimeout(() => { if (open.value) place(); }, 360); }
+
+function onMoved(e) { if (e.propertyName === 'transform' && anchor.value && e.target.contains(anchor.value)) place(); }
+
 function toggle() { open.value ? close() : show(); }
 function show() {
   style.width = props.width ? (typeof props.width === 'number' ? props.width + 'px' : props.width) : undefined;
   open.value = true;
   emit('open');
-  nextTick(() => { place(); requestAnimationFrame(place); });
+  nextTick(() => { place(); requestAnimationFrame(settle); });
 }
 function close() { if (open.value) { open.value = false; emit('close'); } }
 function onPanelClick(e) { if (!props.keep && e.target.closest('[data-close]')) close(); }
@@ -61,7 +68,8 @@ watch(open, (v) => {
   const fn = v ? 'addEventListener' : 'removeEventListener';
   document[fn]('pointerdown', onDoc, true);
   document[fn]('keydown', onKey, true);
-  window[fn]('resize', place);
+  document[fn]('transitionend', onMoved, true);
+  window[fn]('resize', settle);
 });
 onMounted(() => {
   if (!props.warm) return;
@@ -71,7 +79,7 @@ onMounted(() => {
     requestAnimationFrame(() => requestAnimationFrame(() => { pre.value = false; }));
   }, { timeout: 3000 }), 1500);
 });
-onBeforeUnmount(() => { clearTimeout(preTimer); document.removeEventListener('pointerdown', onDoc, true); document.removeEventListener('keydown', onKey, true); window.removeEventListener('resize', place); });
+onBeforeUnmount(() => { clearTimeout(preTimer); clearTimeout(settleTimer); document.removeEventListener('pointerdown', onDoc, true); document.removeEventListener('keydown', onKey, true); document.removeEventListener('transitionend', onMoved, true); window.removeEventListener('resize', settle); });
 defineExpose({ show, close, place });
 </script>
 

@@ -56,7 +56,8 @@ def main():
     sys.path.insert(0, cache)
     if args.get('libDir'):
         sys.path.append(args['libDir'])  # 程序自动补装的模块
-    base_spider._set_env(port=args['port'], siteKey=args['siteKey'], cacheDir=cache, apiBase=args['api'])
+    env = {'port': args['port'], 'siteKey': args['siteKey'], 'cacheDir': cache, 'apiBase': args['api']}
+    base_spider._set_env(**env)
     api = args['api']
     name = os.path.basename(api.split('?')[0]) or 'spider.py'
     if not name.endswith('.py'):
@@ -65,7 +66,8 @@ def main():
     sp = None
     try:
         download(api, path)
-        sp = SourceFileLoader(name[:-3], path).load_module().Spider()
+        sp = SourceFileLoader(args.get('module') or name[:-3], path).load_module().Spider()
+        sp._env = env
         try:
             deps = sp.getDependence() or []
         except Exception:

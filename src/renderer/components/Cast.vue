@@ -11,7 +11,7 @@
         <button class="btn cast-toggle" @click="toggle"><Icon :name="paused ? 'play' : 'pause'" />{{ paused ? '继续' : '暂停' }}</button>
         <button class="btn danger cast-stop" @click="end"><Icon name="stop" />结束投屏</button>
       </div>
-      <span v-if="active.relay" class="faint" style="font-size:12px;text-align:center">这个视频由电脑转给电视，投屏期间请不要关闭程序</span>
+      <span v-if="active.relay" class="faint" style="font-size:12px;text-align:center">这个视频由{{ HERE }}转给电视，投屏期间请不要关闭程序</span>
     </div>
     <!-- 选设备 -->
     <template v-else>
@@ -25,7 +25,7 @@
         </button>
       </div>
       <div v-else-if="!busy" class="faint" style="line-height:1.7;padding:6px 2px 4px">
-        电视或盒子要和这台电脑连着同一个路由器，并且打开了投屏（DLNA）功能。有些电视需要先打开自带的「投屏」或「多屏互动」应用才能被找到。
+        电视或盒子要和{{ HERE === '电脑' ? '这台电脑' : HERE }}连着同一个路由器，并且打开了投屏（DLNA）功能。有些电视需要先打开自带的「投屏」或「多屏互动」应用才能被找到。
       </div>
     </template>
   </Sheet>
@@ -33,7 +33,7 @@
 
 <script setup>
 import { onBeforeUnmount, reactive, ref, watch } from 'vue';
-import { call, errMsg, toast, fmtTime } from '../lib/store.js';
+import { call, errMsg, toast, fmtTime, HERE } from '../lib/store.js';
 import Icon from './Icon.vue';
 import Sheet from './Sheet.vue';
 

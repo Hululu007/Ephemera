@@ -20,6 +20,11 @@ def _set_env(**kw):
     _ENV.update(kw)
 
 
+def _env_of(sp):
+    # 同一个进程里跑着几个爬虫时（iPhone），各用各的
+    return getattr(sp, '_env', None) or _ENV
+
+
 class Spider(metaclass=ABCMeta):
     _instance = None
 
@@ -84,7 +89,7 @@ class Spider(metaclass=ABCMeta):
         return self.loadModule(name).Spider()
 
     def loadModule(self, name):
-        path = os.path.join(_ENV['cacheDir'], f'{name}.py')
+        path = os.path.join(_env_of(self)['cacheDir'], f'{name}.py')
         return SourceFileLoader(name, path).load_module()
 
     def regStr(self, reg, src, group=1):
@@ -122,7 +127,8 @@ class Spider(metaclass=ABCMeta):
         return json.dumps(str, ensure_ascii=False)
 
     def getProxyUrl(self, local=True):
-        return f"http://127.0.0.1:{_ENV['port']}/proxy?do=py&siteKey={_ENV['siteKey']}"
+        env = _env_of(self)
+        return f"http://127.0.0.1:{env['port']}/proxy?do=py&siteKey={env['siteKey']}"
 
     def log(self, msg):
         if isinstance(msg, (dict, list)):
@@ -132,7 +138,8 @@ class Spider(metaclass=ABCMeta):
 
     # ---- 缓存（本地文件实现） ----
     def _cache_file(self):
-        return os.path.join(_ENV['cacheDir'], '_cache_' + re.sub(r'[^\w]', '_', _ENV['siteKey']) + '.json')
+        env = _env_of(self)
+        return os.path.join(env['cacheDir'], '_cache_' + re.sub(r'[^\w]', '_', env['siteKey']) + '.json')
 
     def _cache_load(self):
         try:

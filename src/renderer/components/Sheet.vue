@@ -1,5 +1,5 @@
 <template>
-  <Teleport to="body">
+  <Teleport :to="state.full || 'body'">
     <Transition name="sheet">
       <div v-if="open" class="scrim" :class="{ quick }" @pointerdown.self="$emit('close')">
         <div class="sheet-body glass strong" :style="{ width: width ? `min(${width}px, 100%)` : undefined }">
@@ -20,6 +20,7 @@
 <script setup>
 import { onBeforeUnmount, watch } from 'vue';
 import Icon from './Icon.vue';
+import { state } from '../lib/store.js';
 
 const props = defineProps({ open: Boolean, title: String, width: Number, bare: Boolean, quick: Boolean });
 const emit = defineEmits(['close']);

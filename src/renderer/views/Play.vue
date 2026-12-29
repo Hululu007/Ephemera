@@ -538,7 +538,7 @@ function nextSource() {
 }
 async function external() {
   if (!current.value) return;
-  try { player.value.pause(); await call('play.external', { src: current.value.src, title: title.value }); } catch (e) { toast(errMsg(e), 'error', 5000); }
+  try { player.value.pause(); await call('play.external', { src: current.value.src, url: current.value.url, title: title.value }); } catch (e) { toast(errMsg(e), 'error', 5000); }
 }
 async function copy(text) { await call('app.copy', text); toast('已复制', 'ok'); }
 async function share() {

@@ -13,11 +13,11 @@
     <SourceManager ref="mgr" :key="tab" class="fade-in" :kind="tab" @checked="loadBad" />
 
     <Sheet quick :open="state.addOpen" title="添加源" :width="600" @close="state.addOpen = false">
-      <label class="field link"><Icon name="link" /><input ref="input" v-model="url" placeholder="粘贴链接或本地路径，回车添加" @keydown.enter="add()" /><span v-if="busy" class="spinner s"></span></label>
+      <label class="field link"><Icon name="link" /><input ref="input" v-model="url" :placeholder="isMobile ? '粘贴链接' : '粘贴链接或本地路径，回车添加'" @keydown.enter="add()" /><span v-if="busy" class="spinner s"></span></label>
       <div class="hint">配置地址、CMS 接口、JS 爬虫、drpy 规则、直播列表、解析接口都可以，会自己认出类型并检测能不能用。</div>
       <div class="drop">
         <Icon name="download" />
-        <b>把文件或文件夹拖进窗口</b>
+        <b>{{ isMobile ? '从手机里选文件或文件夹' : '把文件或文件夹拖进窗口' }}</b>
         <span>文件夹会连同子文件夹一起扫描：配置、JS 和 Python 爬虫、drpy 规则、直播列表各自按类型部署，被别的脚本依赖的库文件会跳过</span>
         <div class="row" style="margin-top:12px"><button class="btn pick-file" @click="pick"><Icon name="file" />选择文件</button><button class="btn pick-dir" @click="pickDir"><Icon name="folder" />选择文件夹</button></div>
       </div>
@@ -42,7 +42,7 @@
 <script setup>
 // 源管理：看得见每一个源，逐个开关；添加时给链接或文件就自动部署
 import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import { state, call, on, errMsg } from '../lib/store.js';
+import { state, call, on, errMsg, isMobile, HERE } from '../lib/store.js';
 import Icon from '../components/Icon.vue';
 import Seg from '../components/Seg.vue';
 import Sheet from '../components/Sheet.vue';
@@ -63,7 +63,7 @@ const summaryText = computed(() => {
   const total = stats.value.sites || 0;
   if (!total) return '还没有影视源';
   const enabled = state.lib.sites.length;
-  return `${total} 个影视源，${enabled} 个已启用，${bad.value} 个失效` + (stats.value.jar ? `，${stats.value.jar} 个 Jar 源在电脑上无法运行` : '');
+  return `${total} 个影视源，${enabled} 个已启用，${bad.value} 个失效` + (stats.value.jar ? `，${stats.value.jar} 个 Jar 源在${HERE}上无法运行` : '');
 });
 // 失效的：最近一次连它（后台更新片库，或者手动检测）没连上的。后台一直在更新，这个数跟着变
 const bad = ref(0);
@@ -129,4 +129,14 @@ onBeforeUnmount(() => { clearTimeout(badTimer); if (offCat) offCat(); });
 .results { position: relative; display: flex; flex-direction: column; margin-top: 6px; }
 .res { display: flex; align-items: flex-start; gap: 10px; padding: 12px 2px 0; }
 .res .dot, .res .spinner { margin-top: 6px; }
+
+@media (max-width: 720px) {
+  .head { flex-wrap: wrap; gap: 12px 8px; margin-bottom: 16px; }
+  .head > div:first-child { flex: 1 1 100%; }
+  .head > .grow { order: 3; }
+  .add-btn { padding: 0 14px; margin-left: auto; }
+  .head :deep(.seg-item) { padding: 0 10px; font-size: 13px; }
+  .link { font-size: 14px; }
+  .drop { padding: 18px 14px 16px; }
+}
 </style>

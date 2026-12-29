@@ -134,3 +134,8 @@
 @media (max-width: 720px) {
   :root { --pad: 16px; --bar: 52px; }
 }
+/* 手机版：顶上让出状态栏，横过来时左右让出刘海 */
+:root.mobile { --bar: calc(56px + var(--sat, 0px)); --pad: calc(clamp(24px, 3.6vw, 56px) + max(var(--sal, 0px), var(--sar, 0px))); }
+@media (max-width: 720px) {
+  :root.mobile { --bar: calc(52px + var(--sat, 0px)); --pad: calc(16px + max(var(--sal, 0px), var(--sar, 0px))); }
+}

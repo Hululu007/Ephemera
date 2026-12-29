@@ -46,6 +46,7 @@ class SpiderWorker {
       },
       transferList: [port2],
       resourceLimits: { maxOldGenerationSizeMb: 512 },
+      execArgv: typeof WebAssembly === 'undefined' ? ['--experimental-vm-modules', '--no-warnings'] : undefined, // 见 vm-engine.js
     });
     this.worker.on('message', (m) => this.onMessage(m));
     this.worker.on('error', (e) => this.fail(e));

@@ -191,8 +191,8 @@ async function handler(req, res) {
   // 安全：只接受本机访问，拒绝网页跨域调用（防止被网页当作开放代理）
   const host = String(req.headers.host || '');
   if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(host)) return fail(res, 403, 'forbidden');
-  const origin = req.headers.origin;
-  if (origin && origin !== 'null' && !origin.startsWith('file://') && !origin.startsWith(base())) return fail(res, 403, 'forbidden origin');
+  const origin = req.headers.origin; // 电脑版的界面是 file://；手机版的界面在本机的另一个端口上，由 mobile/node/electron.js 写进环境变量
+  if (origin && origin !== 'null' && !origin.startsWith('file://') && !origin.startsWith(base()) && origin !== process.env.EPHEMERA_UI_ORIGIN) return fail(res, 403, 'forbidden origin');
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
   const u = new URL(req.url, base());
   const q = Object.fromEntries(u.searchParams);

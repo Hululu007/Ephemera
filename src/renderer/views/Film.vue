@@ -156,7 +156,7 @@
 
 <script setup>
 import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, reactive, ref, toRaw, watch } from 'vue';
-import { state, call, on, toast, openPlay, openTitle, KIND, fmtTime, isWeb } from '../lib/store.js';
+import { state, call, on, toast, openPlay, openTitle, KIND, fmtTime, isWeb, HERE } from '../lib/store.js';
 import LanPanel from '../components/LanPanel.vue';
 import Rail from '../components/Rail.vue';
 import { morph, swapClock } from '../lib/fx.js';
@@ -492,7 +492,7 @@ function onScroll() {
 }
 
 function pickSite(s, close) {
-  if (s && !s.supported) { toast('这个站点依赖安卓 Jar，电脑上无法运行', 'error'); return; }
+  if (s && !s.supported) { toast(`这个站点依赖安卓 Jar，${HERE}上无法运行`, 'error'); return; }
   close();
   siteKey.value = s ? s.key : '';
 }

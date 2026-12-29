@@ -6,21 +6,18 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+env:
+  CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            script: dist:win:setup
-          - os: macos-latest
-            script: dist:mac
-          - os: ubuntu-latest
-            script: dist:linux
-    runs-on: ${{ matrix.os }}
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,22 +25,210 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run ${{ matrix.script }}
+      - run: npm run dist:win:setup
+      - name: 接口测试
+        run: npx electron test/main-test.js
         env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          EPHEMERA_APP: release/win-unpacked/resources/app.asar
+      - name: 安装
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem release/*-setup.exe | Select-Object -First 1
+          Start-Process $setup.FullName -ArgumentList '/S', "/D=$env:RUNNER_TEMP\Ephemera" -Wait
+          Get-ChildItem "$env:RUNNER_TEMP\Ephemera" | Select-Object -First 5
+      - name: 启动检查
+        run: node scripts/smoke.js "$RUNNER_TEMP/Ephemera/Ephemera.exe" "$APPDATA/Ephemera" smoke/windows.png
       - uses: actions/upload-artifact@v4
         with:
-          name: ephemera-${{ matrix.os }}
-          path: |
-            release/*.exe
-            release/*.zip
-            release/*.AppImage
+          name: package-windows
+          path: release/*-setup.exe
           if-no-files-found: error
-      - name: 上传到 Release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
+      - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          files: |
-            release/*.exe
-            release/*.zip
-            release/*.AppImage
+          name: smoke-windows
+          path: smoke/
+
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-26
+            arch: arm64
+          - os: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node scripts/dist-mac.js ${{ matrix.arch }}
+      - name: 解压
+        run: ditto -x -k release/Ephemera-*-mac-${{ matrix.arch }}.zip "$RUNNER_TEMP/app"
+      - name: 接口测试
+        run: EPHEMERA_APP="$RUNNER_TEMP/app/浮生缀影录/浮生缀影录.app/Contents/Resources/app.asar" npx electron test/main-test.js
+      - name: 启动检查
+        run: node scripts/smoke.js "$RUNNER_TEMP/app/浮生缀影录/浮生缀影录.app/Contents/MacOS/Ephemera" "$RUNNER_TEMP/app/浮生缀影录/data" smoke/macos-${{ matrix.arch }}.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-macos-${{ matrix.arch }}
+          path: release/*.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-macos-${{ matrix.arch }}
+          path: smoke/
+
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: sudo apt-get install -y -qq fonts-noto-cjk > /dev/null
+      - run: npm run dist:linux
+      - name: 接口测试
+        run: xvfb-run -a npx electron --no-sandbox --disable-gpu test/main-test.js
+        env:
+          EPHEMERA_APP: release/linux-unpacked/resources/app.asar
+          EPHEMERA_NO_SANDBOX: '1'
+      - name: 启动检查
+        run: |
+          chmod +x release/*.AppImage
+          xvfb-run -a -s "-screen 0 1480x940x24" node scripts/smoke.js release/*.AppImage "$HOME/.config/Ephemera" smoke/linux.png
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-linux
+          path: release/*.AppImage
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-linux
+          path: smoke/
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      KEYSTORE: ${{ secrets.EPHEMERA_KEYSTORE_BASE64 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - run: npm ci
+      - run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;28.2.13676358' > /dev/null
+      - name: 主程序和界面测试
+        run: |
+          sudo apt-get install -y -qq xvfb > /dev/null
+          python -m pip install -q requests lxml pyquery pycryptodome pycryptodomex beautifulsoup4 cachetools ujson
+          node scripts/mobile-stage.js
+          npx -y -p node@18 -c 'echo "EPHEMERA_NODE=$(which node)" >> "$GITHUB_ENV"'
+      - run: xvfb-run -a npx electron --no-sandbox --disable-gpu test/mobile-test.js
+      - run: node scripts/dist-android.js --abi x86_64 --debug
+      - name: 开启硬件虚拟化
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: 在模拟器上检查
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          emulator-options: -no-window -gpu lavapipe -no-snapshot -noaudio -no-boot-anim
+          script: |
+            adb install -g release/*-debug.apk
+            node test/android-check.js
+      - name: 打包
+        if: env.KEYSTORE != ''
+        env:
+          EPHEMERA_KEYSTORE_PASSWORD: ${{ secrets.EPHEMERA_KEYSTORE_PASSWORD }}
+        run: |
+          rm release/*-debug.apk
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.jks"
+          EPHEMERA_KEYSTORE="$RUNNER_TEMP/release.jks" node scripts/dist-android.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-android
+          path: |
+            release/*-android-arm64.apk
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-android
+          path: smoke/
+
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node scripts/dist-ios.js --sim
+      - name: 在模拟器上检查
+        run: node test/ios-check.js
+      - run: node scripts/dist-ios.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-ios
+          path: release/*.ipa
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-ios
+          path: smoke/
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [windows, macos, linux, android, ios]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          path: packages
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: 浮生缀影录 ${{ github.ref_name }}
+          body_path: .github/release-notes.md
+          files: packages/*
+          fail_on_unmatched_files: true
+          overwrite_files: false
