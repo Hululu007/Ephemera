@@ -5,7 +5,11 @@ on:
     paths: ['ios/**', 'mobile/**', 'src/**', 'scripts/*ios*', 'scripts/mobile-stage.js', 'test/ios-check.js', 'test/mobile-ui.js', '.github/workflows/ios.yml', 'resources/**']
 jobs:
   ios:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,9 +24,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: smoke-ios
+          name: smoke-ios-${{ matrix.os }}
           path: smoke/
       - uses: actions/upload-artifact@v4
         with:
-          name: package-ios
+          name: package-ios-${{ matrix.os }}
           path: release/*.ipa
