@@ -1,47 +1,53 @@
-# 第三方代码与致谢
+# 第三方代码
 
-浮生缀影录以 AGPL-3.0-only 发布。下面是项目里用到或移植的第三方成果。
+[返回首页](README.md) · [开发文档](docs/DEVELOPMENT.md) · [实现说明](docs/ARCHITECTURE.md)
 
-## 移植的代码
+本项目以 AGPL-3.0-only 发布，使用了以下第三方成果。
 
-| 来源 | 许可 | 用在哪里 |
+## 移植与参考
+
+| 项目 | 许可 | 用途 |
 | --- | --- | --- |
-| [zyfun](https://github.com/Hiram-Wong/zyfun) v3.4.7，Hiram-Wong | AGPL-3.0 | `src/main/sites/zy/` 下的 XBPQ、XYQ、AppYsV2 适配器及规则辅助函数，从其发行包的主进程代码里提取后改写接口；每个文件头部都有说明 |
-| [FongMi/TV](https://github.com/FongMi/TV) | GPL-3.0 | `src/main/spider/parser.js`（`Parser.java` 的 JS 移植）、`src/main/m3u8.js` 的规则去广告；`src/main/config.js` 的配置解码按其算法实现 |
-| [hjdhnx/dr_py](https://github.com/hjdhnx/dr_py) | LGPL-3.0 | drpy 引擎原样随带：`resources/jslib/` 下的 `drpy2.min.js`、`模板.js`、`jsencrypt.js`（其中 jsencrypt 是 MIT 许可的第三方库）；`test/fixtures/lib/`、`test/fixtures/js/` 下还有 `drpy2.js` 等几份未压缩的副本，只给兼容性测试用。JS 爬虫宿主接口（`req`、`pdfh`、`local` 等）按 drpy2 的约定实现 |
-| [CatVodOpen](https://github.com/catvod/CatVodOpen) | — | `resources/jslib/cat.js` 的接口约定 |
-| [Animeko](https://github.com/open-ani/animeko)，open-ani | AGPL-3.0 | `src/main/sites/animeko.js`：Animeko 数据源订阅里「网页规则」（web-selector）和「接口规则」（json-api）的读法（搜索词截取、三种条目格式、两种线路格式、视频地址匹配、JSONPath 取值）照它的 `SelectorMediaSourceEngine`、`JsonApiMediaSourceEngine` 等用 JS 重写 |
-| drpy-node 里的 `AppGet.py`、`AppFox.py` | — | `src/main/sites/apps.js` 的接口协议（路径、请求头、加解密方式）参照它们，代码是另写的 |
-| [python-build-standalone](https://github.com/astral-sh/python-build-standalone)（CPython 3.12） | PSF-2.0 等 | Windows 发行包里自带的 Python，原样随带，不在仓库里；许可文件在 `resources/pyrt/win-x64/python/LICENSE.txt` |
-| requests、lxml、pyquery、pycryptodome(x)、beautifulsoup4、cachetools、ujson 及其依赖、pip | Apache-2.0 / BSD / MIT 等 | 同上，随自带的 Python 一起发，各自的许可见 `site-packages` 里的 `*.dist-info` |
+| [zyfun](https://github.com/Hiram-Wong/zyfun) 3.4.7，Hiram-Wong | AGPL-3.0 | `src/main/sites/zy/`：XBPQ、XYQ、AppYsV2 适配器及规则函数，提取自发行包并修改接口；功能划分参考 |
+| [FongMi/TV](https://github.com/FongMi/TV) | GPL-3.0 | `src/main/spider/parser.js`：由 `Parser.java` 移植；`src/main/m3u8.js` 的规则去广告；`src/main/config.js` 的配置解码算法 |
+| [dr_py](https://github.com/hjdhnx/dr_py)，hjdhnx | LGPL-3.0 | drpy 引擎，未修改；`resources/jslib/` 与 `test/fixtures/` |
+| [Animeko](https://github.com/open-ani/animeko)，open-ani | AGPL-3.0 | `src/main/sites/animeko.js`：规则解析逻辑，以 JavaScript 重写 |
+| [CatVodOpen](https://github.com/catvod/CatVodOpen) | 未声明 | `resources/jslib/cat.js` 及其接口约定 |
+| drpy-node：`AppGet.py`、`AppFox.py` | 未声明 | `src/main/sites/apps.js` 的接口协议参考 |
 
-功能设计上参考了 zyfun（弹幕、实验室、数据同步等模块的划分），界面是另外设计的。
+## 随附脚本库
 
-「剧集博物馆」和首页的「最近新剧」「热播」读取下面几家公开提供的数据：豆瓣（`m.douban.com` 的选片、近期热门、条目详情接口，`movie.douban.com` 的片名联想接口）、
-360 影视（`api.web.360kan.com` 的列表接口）、夸克（`quark.sm.cn` 的影视榜单接口）、百度（`opendata.baidu.com` 的影视排行榜）。
-只取片名、海报、年份、地区、题材、主创、榜单名次这些资料，不取任何视频内容；资料存在使用者自己的电脑上，仓库里不附带。
-接口的用法参考了 LunaTV、zyfun 和 drpy 的「360影视」规则。这部分可以在设置里关闭。
+位于 `resources/jslib/`，许可以各原项目为准。
 
-## 随项目分发的脚本库（`resources/jslib/`）
-
-| 文件 | 原项目 |
+| 文件 | 项目 |
 | --- | --- |
 | `cheerio.min.js` | [cheerio](https://github.com/cheeriojs/cheerio) |
 | `crypto-js.js` | [crypto-js](https://github.com/brix/crypto-js) |
 | `uri.min.js` | [jsUri](https://github.com/derek-watson/jsUri) |
 | `similarity.js` | [string-similarity](https://github.com/aceakash/string-similarity) |
 | `gbk.js` | [GBK.js](https://github.com/cnwhy/GBK.js) |
-| `cat.js` | CatVodOpen 运行库 |
-| `drpy2.min.js`、`模板.js`、`jsencrypt.js` | dr_py（见上表） |
+| `cat.js` | [CatVodOpen](https://github.com/catvod/CatVodOpen) |
+| `drpy2.min.js`、`模板.js` | [dr_py](https://github.com/hjdhnx/dr_py) |
+| `jsencrypt.js` | jsencrypt（MIT），随 dr_py 分发 |
 
-这些文件是 JS 爬虫按约定 `import` 的公共库，随 TVBox 生态的源仓库流通，许可以各原项目为准。
+## 发行包附带
+
+| 项目 | 许可 |
+| --- | --- |
+| [python-build-standalone](https://github.com/astral-sh/python-build-standalone)（CPython 3.12） | PSF-2.0 等，许可文件随附 |
+| requests、lxml、pyquery、pycryptodome、pycryptodomex、beautifulsoup4、cachetools、ujson、pip 及其依赖 | Apache-2.0、BSD、MIT 等，见各包 `*.dist-info` |
 
 ## 运行时依赖
 
-Electron（MIT）、Vue（MIT）、Vite（MIT）、hls.js（Apache-2.0）、mpegts.js（Apache-2.0）、
-quickjs-emscripten（MIT）、cheerio（MIT）、iconv-lite（MIT）、json5（MIT）、opencc-js（MIT）、
-qrcode（MIT）、http-proxy-agent / https-proxy-agent / socks-proxy-agent（MIT）。
+| 许可 | 项目 |
+| --- | --- |
+| MIT | Electron、Vue、Vite、quickjs-emscripten、cheerio、iconv-lite、json5、opencc-js、qrcode、http-proxy-agent、https-proxy-agent、socks-proxy-agent |
+| Apache-2.0 | hls.js、mpegts.js |
 
-## 免责声明
+## 数据来源
 
-本项目不提供任何影视内容、接口或源地址，也不对用户自行导入的内容负责。
+剧集博物馆与榜单读取豆瓣、360 影视、夸克、百度的公开数据，仅包含片名、海报、年份、地区、题材、主创和榜单名次，保存在用户本机，可在设置中关闭。
+
+## 声明
+
+本项目不提供影视内容、接口或源地址，不对用户导入的内容负责。
