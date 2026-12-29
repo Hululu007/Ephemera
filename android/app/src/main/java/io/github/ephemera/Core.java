@@ -378,13 +378,13 @@ final class Core {
         KeepService.set("main", false, "");
         Activity a = activity;
         if (restart) {
-            Intent i = app.getPackageManager().getLaunchIntentForPackage(app.getPackageName());
-            if (i != null) app.startActivity(Intent.makeRestartActivityTask(i.getComponent()));
-        } else if (a != null) {
-            a.finishAndRemoveTask();
+            // 界面开在自己这个进程里会跟着一起被收掉：交给另一个进程，等这边退干净再打开
+            app.startActivity(new Intent(app, RestartActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK).putExtra("pid", Process.myPid()));
+            return;
         }
+        if (a != null) a.finishAndRemoveTask();
         // 主程序和界面在同一个进程里：给它一点时间把东西存完，然后整个退出
-        ui.postDelayed(() -> Process.killProcess(Process.myPid()), restart ? 300 : 600);
+        ui.postDelayed(() -> Process.killProcess(Process.myPid()), 600);
     }
 
     static boolean systemDark() {

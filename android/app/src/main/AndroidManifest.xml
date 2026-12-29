@@ -52,6 +52,9 @@
             </intent-filter>
         </activity>
 
+        <!-- 重启应用时用：在另一个进程里等主进程退出，再打开界面 -->
+        <activity android:name=".RestartActivity" android:exported="false" android:excludeFromRecents="true" android:process=":restart" android:theme="@style/Main" />
+
         <service android:name=".KeepService" android:exported="false" android:foregroundServiceType="dataSync" />
 
         <!-- Python 爬虫：和电脑上一样每个一个进程，用完就收 -->

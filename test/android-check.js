@@ -15,7 +15,7 @@ const { steps, until } = require('./mobile-ui');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0;
-const ok = (c, m) => { if (!c) failed++; console.log((c ? '  ✓ ' : '  ✗ ') + m); };
+const ok = (c, m, more) => { if (!c) failed++; console.log((c ? '  ✓ ' : '  ✗ ') + m + (c || !more ? '' : '：' + more)); };
 const adb = (args, o) => execFileSync('adb', args, Object.assign({ encoding: 'utf8', maxBuffer: 1 << 28, timeout: 60000 }, o));
 const sh = (cmd, o) => adb(['shell', cmd], o);
 
@@ -105,9 +105,10 @@ setTimeout(() => { console.log('  ✗ 超过 20 分钟还没走完'); process.ex
     await sleep(500);
     await tap(`document.querySelector('.film .vcard')`);
     await until(() => js(`!!document.querySelector('.cover-btn')`), 15000);
-    await sleep(800);
+    await sleep(300);
+    await js(`(() => { window.__taps = []; for (const n of ['pointerdown', 'pointercancel', 'click']) document.addEventListener(n, (e) => window.__taps.push(n + ' ' + (e.target.className && e.target.className.baseVal === undefined ? e.target.className : e.target.tagName) + ' ' + Math.round(e.clientX) + ',' + Math.round(e.clientY)), true); })()`);
     await tap(`document.querySelector('.cover-btn')`);
-    ok(await until(() => js(`(() => { const v = document.querySelector('.overlay video'); return !!v && v.currentTime > 0.5; })()`), 90000), '用手指点播放：放出来了');
+    ok(await until(() => js(`(() => { const v = document.querySelector('.overlay video'); return !!v && v.currentTime > 0.5; })()`), 90000), '用手指点播放：放出来了', JSON.stringify(await js('window.__taps')));
     await tap(`document.querySelector('.pl')`);
     await js(`document.querySelector('.overlay video').loop = true`);
     if (await js(`document.querySelector('.overlay video').paused`)) await tap(`document.querySelector('.pl')`);
