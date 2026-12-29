@@ -24,11 +24,11 @@ async function connect() {
   const name = (sh('cat /proc/net/unix').match(/webview_devtools_remote_\d+/g) || []).pop();
   if (!name) return null;
   adb(['forward', 'tcp:9333', 'localabstract:' + name]);
-  const list = await (await fetch('http://127.0.0.1:9333/json')).json().catch(() => []);
+  const list = await (await fetch('http://127.0.0.1:9333/json', { signal: AbortSignal.timeout(5000) })).json().catch(() => []);
   const page = list.find((x) => /^http:\/\/127\.0\.0\.1:99\d\d\//.test(x.url));
   if (!page) return null;
   const ws = new WebSocket(page.webSocketDebuggerUrl.replace(/ws:\/\/[^/]+/, 'ws://127.0.0.1:9333'));
-  await new Promise((r, j) => { ws.onopen = r; ws.onerror = () => j(new Error('调试接口连不上')); });
+  await new Promise((r, j) => { ws.onopen = r; ws.onerror = () => j(new Error('调试接口连不上')); setTimeout(() => j(new Error('调试接口没有回应')), 8000); });
   let n = 0;
   const wait = new Map();
   const errors = [];
@@ -71,9 +71,9 @@ setTimeout(() => { console.log('  ✗ 超过 12 分钟还没走完'); process.ex
     await c.call('lib.import', BASE + '/config.json', { mode: 'override', type: 'tvbox' });
     await c.call('data.clear', ['site', 'parse', 'live']);
     await c.call('settings.set', { museum: false }); // 真的资料库里的片子，测试用的源里没有
-    await js('location.reload()');
-    await sleep(1500);
-    await open();
+    await js('setTimeout(() => location.reload(), 50)');
+    await sleep(2000);
+    await until(() => js('!!document.querySelector(".app")').catch(() => false), 30000);
     adb(['push', path.join(__dirname, 'fixtures', 'py', 'demo.py'), '/data/local/tmp/demo.py'], { stdio: 'pipe' });
     sh(`run-as ${ID} cp /data/local/tmp/demo.py /data/data/${ID}/cache/demo.py`);
     await steps({ js, shot, c, ok, sleep, host: null, os: 'android', demo: `/data/data/${ID}/cache/demo.py` });

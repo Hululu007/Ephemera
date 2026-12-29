@@ -16,7 +16,7 @@ async function steps({ js, shot, c, ok, sleep, host, os, demo }) {
   const sent = (m) => host.seen.filter((x) => x.m === m); // 只在有假的系统那一侧时用
   const ios = os === 'ios';
   const back = async () => { const v = await js('window.__back()'); await sleep(450); return v; };
-  const click = async (sel, text) => { const v = await js(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(sel)})].find((x) => ${text ? `x.textContent.includes(${JSON.stringify(text)})` : 'true'}); if (e) e.click(); return !!e; })()`); if (!v) throw new Error('找不到：' + sel + ' ' + (text || '')); await sleep(500); };
+  const click = async (sel, text) => { const v = await until(() => js(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(sel)})].find((x) => ${text ? `x.textContent.includes(${JSON.stringify(text)})` : 'true'}); if (e) e.click(); return !!e; })()`), 8000); if (!v) throw new Error('找不到：' + sel + ' ' + (text || '')); await sleep(500); };
   /** 有没有东西伸到屏幕外面（能左右滑的那几排不算） */
   const wide = () => js(`(() => { const out = []; for (const e of document.querySelectorAll('.app *, .sheet-body *, .popover *')) { const r = e.getBoundingClientRect(); if (!r.width || r.right <= innerWidth + 1) continue; let p = e.parentElement; let clip = false; while (p) { if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(p).overflowX) && p.getBoundingClientRect().right <= innerWidth + 1) { clip = true; break; } p = p.parentElement; } if (!clip) out.push(e.tagName + '.' + String(e.className).slice(0, 30)); } return out.slice(0, 5).join(' '); })()`);
   const fits = async (name) => { const x = await wide(); await shot(name); ok(!x, `${name}：都在屏幕以内${x ? '，伸出去的：' + x : ''}`); };

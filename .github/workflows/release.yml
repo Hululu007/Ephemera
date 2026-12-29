@@ -94,6 +94,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: sudo apt-get install -y -qq fonts-noto-cjk > /dev/null
       - run: npm run dist:linux
       - name: 接口测试
         run: xvfb-run -a npx electron --no-sandbox --disable-gpu test/main-test.js
