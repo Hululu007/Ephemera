@@ -10,7 +10,7 @@ const { BUILD, run, rm } = require('./mobile-stage');
 
 const PY = '3.13';
 const TAG = 'b20';
-const SHA256 = 'SHA_PLACEHOLDER';
+const SHA256 = '817b564fc4cc89be39ae1b165c8e1840efcbbfa3dfdd4e66dc2937319ce229a5';
 const URL_ = `https://github.com/beeware/Python-Apple-support/releases/download/${PY}-${TAG}/Python-${PY}-iOS-support.${TAG}.tar.gz`;
 const PKGS = ['requests', 'lxml', 'pyquery', 'pycryptodome', 'pycryptodomex', 'beautifulsoup4', 'cachetools', 'pip'];
 const OUT = path.join(BUILD, 'python-ios');

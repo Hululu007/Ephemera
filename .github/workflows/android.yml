@@ -1,0 +1,53 @@
+name: Android
+on:
+  push:
+    branches: [release-check]
+    paths: ['android/**', 'mobile/**', 'src/**', 'scripts/dist-android.js', 'scripts/mobile-stage.js', 'test/android-check.js', 'test/mobile-ui.js', '.github/workflows/android.yml', 'resources/**']
+jobs:
+  android:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 34, target: google_apis }
+          - { api: 36, target: google_apis }
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - run: npm ci
+      - run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;28.2.13676358' > /dev/null
+          node scripts/dist-android.js --abi x86_64 --debug
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            adb install -g release/*-debug.apk
+            SHOTS=android-${{ matrix.api }} node test/android-check.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-android-${{ matrix.api }}
+          path: smoke/

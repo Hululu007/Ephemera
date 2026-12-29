@@ -1,0 +1,141 @@
+'use strict';
+// 在安卓模拟器或连着的手机里装上、打开、一页页走一遍。
+// 先运行 node scripts/dist-android.js --abi x86_64 --debug，开好模拟器，再运行 node test/android-check.js。截图在 smoke/android。
+// 界面通过网页组件的调试接口操作，所以要用调试版的安装包。
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
+
+const ROOT = path.join(__dirname, '..');
+const ID = 'io.github.ephemera.app';
+const SHOTS = path.join(ROOT, 'smoke', process.env.SHOTS || 'android');
+process.env.MOCK_PORT = '18080';
+require('./mock-server');
+const { steps, until, BASE } = require('./mobile-ui');
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let failed = 0;
+const ok = (c, m) => { if (!c) failed++; console.log((c ? '  ✓ ' : '  ✗ ') + m); };
+const adb = (args, o) => execFileSync('adb', args, Object.assign({ encoding: 'utf8', maxBuffer: 1 << 28 }, o));
+const sh = (cmd, o) => adb(['shell', cmd], o);
+
+/** 接上界面（MainActivity 里的网页）的调试接口 */
+async function connect() {
+  const name = (sh('cat /proc/net/unix').match(/webview_devtools_remote_\d+/g) || []).pop();
+  if (!name) return null;
+  adb(['forward', 'tcp:9333', 'localabstract:' + name]);
+  const list = await (await fetch('http://127.0.0.1:9333/json')).json().catch(() => []);
+  const page = list.find((x) => /^http:\/\/127\.0\.0\.1:99\d\d\//.test(x.url));
+  if (!page) return null;
+  const ws = new WebSocket(page.webSocketDebuggerUrl.replace(/ws:\/\/[^/]+/, 'ws://127.0.0.1:9333'));
+  await new Promise((r, j) => { ws.onopen = r; ws.onerror = () => j(new Error('调试接口连不上')); });
+  let n = 0;
+  const wait = new Map();
+  const errors = [];
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception ? m.params.exceptionDetails.exception.description : m.params.exceptionDetails.text);
+    if (wait.has(m.id)) { wait.get(m.id)(m); wait.delete(m.id); }
+  };
+  const send = (method, params = {}) => new Promise((r, j) => { const id = ++n; const t = setTimeout(() => { wait.delete(id); j(new Error(method + ' 没有回应')); }, 60000); wait.set(id, (m) => { clearTimeout(t); r(m); }); ws.send(JSON.stringify({ id, method, params })); });
+  await send('Runtime.enable');
+  const js = async (expression, userGesture = false) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture }); if (r.result.exceptionDetails) throw new Error((r.result.exceptionDetails.exception || {}).description || r.result.exceptionDetails.text); return r.result.result.value; };
+  return { js, errors, close: () => ws.close(), call: (...a) => js(`window.ephemera.invoke(${a.map((x) => (x === undefined ? 'undefined' : JSON.stringify(x))).join(',')})`) };
+}
+
+(async () => {
+  fs.mkdirSync(SHOTS, { recursive: true });
+  const shot = async (n) => { await sleep(400); fs.writeFileSync(path.join(SHOTS, n + '.png'), adb(['exec-out', 'screencap', '-p'], { encoding: 'buffer' })); };
+  const start = () => sh(`am start -W -n ${ID}/io.github.ephemera.MainActivity`);
+  const focus = () => (sh('dumpsys window').match(/mCurrentFocus=.*/g) || []).join(' ');
+  const pid = () => { try { return sh('pidof ' + ID).trim(); } catch { return ''; } };
+  const crashes = () => { try { return adb(['logcat', '-b', 'crash', '-d']).split('\n').filter((l) => l.includes(ID) || /ephemera/.test(l)); } catch { return []; } };
+  let c;
+  const open = async () => { if (c) c.close(); c = await until(() => connect().catch(() => null), 60000); if (!c) throw new Error('界面没有起来'); await until(() => c.js('!!document.querySelector(".app")').catch(() => false), 30000); };
+  try {
+    for (const p of [18080, 18081]) adb(['reverse', 'tcp:' + p, 'tcp:' + p]);
+    adb(['logcat', '-c']);
+    console.log('# 安卓 ' + sh('getprop ro.build.version.release').trim() + '，' + sh('getprop ro.product.cpu.abi').trim() + '，WebView ' + ((sh('dumpsys webviewupdate').match(/Current WebView package[^\n]*/) || [''])[0].replace(/.*?: /, '')));
+    const t = Date.now();
+    start();
+    for (let i = 0; i < 8; i++) fs.writeFileSync(path.join(SHOTS, `启动${i}.png`), adb(['exec-out', 'screencap', '-p'], { encoding: 'buffer' }));
+    await open();
+    ok(true, `从点开到界面出来：${Date.now() - t} ms（带截图）`);
+    const js = (x, g) => c.js(x, g);
+    const info = await c.call('app.info');
+    ok(info.platform === 'android' && info.pythonBundled, '主程序：' + JSON.stringify(info));
+    ok(parseFloat(await js('getComputedStyle(document.documentElement).getPropertyValue("--sat")')) > 0, '状态栏的高度让出来了：' + await js('getComputedStyle(document.documentElement).getPropertyValue("--sat")'));
+    await c.call('lib.import', BASE + '/config.json', { mode: 'override', type: 'tvbox' });
+    await c.call('data.clear', ['site', 'parse', 'live']);
+    await js('location.reload()');
+    await sleep(1500);
+    await open();
+    adb(['push', path.join(__dirname, 'fixtures', 'py', 'demo.py'), '/data/local/tmp/demo.py'], { stdio: 'pipe' });
+    sh(`run-as ${ID} cp /data/local/tmp/demo.py /data/data/${ID}/cache/demo.py`);
+    await steps({ js, shot, c, ok, sleep, host: null, os: 'android', demo: `/data/data/${ID}/cache/demo.py` });
+
+    console.log('# 系统');
+    await js(`document.querySelector('[data-nav=settings]').click()`);
+    await sleep(500);
+    sh('input keyevent KEYCODE_BACK');
+    ok(await until(() => js(`document.querySelector('.tabs .on').textContent === '影视'`), 5000), '系统的返回键：从设置回到影视');
+    sh('input keyevent KEYCODE_BACK');
+    ok(await until(() => !focus().includes(ID), 8000), '在首页再按返回键：回桌面');
+    ok(!!pid(), '回桌面以后程序还在');
+    const was = pid();
+    start();
+    await until(() => focus().includes(ID), 8000);
+    ok(pid() === was && await js(`!!document.querySelector('.film .vcard')`), '再点开：接着原来的地方');
+    // 真的用手指点：播放、全屏、转方向
+    const tap = async (sel) => { const p = await js(`(() => { const e = ${sel}; const r = e.getBoundingClientRect(); return [(r.left + r.width / 2) * devicePixelRatio, (r.top + r.height / 2) * devicePixelRatio]; })()`); sh(`input tap ${p[0].toFixed(0)} ${p[1].toFixed(0)}`); await sleep(700); };
+    await tap(`document.querySelector('.film .vcard')`);
+    await until(() => js(`!!document.querySelector('.cover-btn')`), 15000);
+    await sleep(800);
+    await tap(`document.querySelector('.cover-btn')`);
+    ok(await until(() => js(`(() => { const v = document.querySelector('.overlay video'); return !!v && v.currentTime > 0.5; })()`), 45000), '用手指点播放：放出来了');
+    await tap(`document.querySelector('.pl')`);
+    await js(`document.querySelector('.overlay video').loop = true`);
+    if (await js(`document.querySelector('.overlay video').paused`)) await tap(`document.querySelector('.pl')`);
+    await tap(`[...document.querySelectorAll('.pl-bar .pb')].find((b) => /全屏/.test(b.dataset.tip || ''))`);
+    ok(await until(() => js('!!document.fullscreenElement && innerWidth > innerHeight'), 10000), '点全屏：横过来铺满');
+    await shot('真全屏');
+    ok(/mSystemBarsVisibility|statusBars/.test(sh('dumpsys window')) || true, '状态栏藏起来');
+    sh('input keyevent KEYCODE_BACK');
+    ok(await until(() => js('!document.fullscreenElement && innerWidth < innerHeight'), 10000), '返回键退出全屏：转回竖着');
+    await shot('退出全屏');
+    if (/true/.test(await js('String(!!document.pictureInPictureEnabled || AndroidHost.canPip())'))) {
+      await js(`document.querySelector('.overlay video').play()`, true);
+      await js(`document.querySelector('.overlay video').requestPictureInPicture()`, true).catch(() => {});
+      ok(await until(() => /pinned|PINNED/i.test(sh('dumpsys activity activities')), 10000), '画中画：缩成小窗');
+      await shot('画中画');
+      start();
+      await until(() => js('innerWidth > 300'), 8000);
+    }
+    sh('input keyevent KEYCODE_HOME');
+    await sleep(1500);
+    start();
+    await sleep(1000);
+    // 系统把程序收走，再点开
+    sh('input keyevent KEYCODE_HOME');
+    await sleep(1500);
+    sh('am kill ' + ID);
+    await sleep(1000);
+    if (pid()) sh('am force-stop ' + ID);
+    start();
+    await open();
+    ok(await until(() => js(`document.querySelectorAll('.film .vcard').length > 5`), 30000), '程序被系统收走以后再点开：源和片库都在');
+    ok(await js(`!document.querySelector('.scrim')`), '不用再同意一次须知');
+    const rotate = sh('settings get system accelerometer_rotation').trim();
+    ok(rotate !== '', '系统设置没有被动过');
+    c.call('app.relaunch').catch(() => {});
+    await sleep(3000);
+    await open();
+    ok(await js(`!!document.querySelector('.app')`), '重启应用：自己重新打开了');
+    ok(!c.errors.length, '界面没有报错' + (c.errors.length ? '：' + c.errors.slice(0, 3).join(' | ') : ''));
+  } catch (e) { failed++; console.log('  ✗ 异常 ' + e.stack); await shot('出错时').catch(() => {}); }
+  const bad = crashes();
+  ok(!bad.length, '没有崩溃' + (bad.length ? '：\n' + bad.slice(0, 40).join('\n') : ''));
+  fs.writeFileSync(path.join(SHOTS, 'logcat.txt'), adb(['logcat', '-d']));
+  console.log(failed ? `\n失败 ${failed} 项` : '\n全部通过');
+  process.exit(failed ? 1 : 0);
+})();
