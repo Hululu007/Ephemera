@@ -33,7 +33,6 @@ static NSString *trouble(void) {
     c.buffered_stdio = 0;
     c.write_bytecode = 0;
     c.install_signal_handlers = 0;
-    c.use_system_logger = 0;
     PyConfig_SetBytesString(&c, &c.home, [res stringByAppendingPathComponent:@"python"].UTF8String);
     PyConfig_SetBytesString(&c, &c.executable, NSBundle.mainBundle.executablePath.UTF8String);
     st = PyConfig_Read(&c);

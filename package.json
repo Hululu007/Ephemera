@@ -2,7 +2,7 @@
   "name": "ephemera",
   "productName": "Ephemera",
   "version": "1.0.0",
-  "description": "桌面影视播放器，兼容 TVBox / CatVod / drpy 源",
+  "description": "影视播放器，兼容 TVBox / CatVod / drpy 源",
   "main": "src/main/main.js",
   "author": "浮生缀影录 Contributors",
   "license": "AGPL-3.0-only",
@@ -19,7 +19,10 @@
     "dist:win": "node scripts/fetch-python.js && vite build && electron-builder --win dir --x64",
     "dist:mac": "node scripts/dist-mac.js",
     "dist:linux": "vite build && electron-builder --linux",
-    "dist:win:setup": "node scripts/fetch-python.js && vite build && electron-builder --win nsis --x64"
+    "dist:win:setup": "node scripts/fetch-python.js && vite build && electron-builder --win nsis --x64",
+    "test:mobile": "node scripts/mobile-stage.js && electron test/mobile-test.js",
+    "dist:android": "node scripts/dist-android.js",
+    "dist:ios": "node scripts/dist-ios.js"
   },
   "dependencies": {
     "@jitl/quickjs-wasmfile-release-sync": "^0.32.0",

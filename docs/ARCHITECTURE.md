@@ -27,6 +27,19 @@
 | `sync.js` | WebDAV |
 | `lab.js` | 实验室工具 |
 
+### 手机版
+
+主进程代码与桌面版相同，在应用进程内由 nodejs-mobile（Node.js 18）运行；`mobile/node/` 以同名接口替代 Electron 与 `child_process`。
+
+| 项目 | Android | iPhone |
+| --- | --- | --- |
+| 界面 | 系统 WebView，由仅监听 127.0.0.1 的服务提供，凭启动时生成的口令访问 | WKWebView，同左 |
+| 与系统通信 | 本机 TCP，逐行 JSON | 进程内套接字对，逐行 JSON |
+| 嗅探 | 隐藏 WebView，拦截请求 | 隐藏 WKWebView，注入脚本上报请求 |
+| JavaScript 爬虫 | QuickJS（WebAssembly） | Node.js `vm` 隔离环境；系统不允许动态生成机器码 |
+| Python 爬虫 | Chaquopy，独立进程 | CPython 3.13，进程内线程 |
+| 后台 | 下载、投屏、联动期间以前台服务保持运行 | 返回前台时检查并恢复本机端口 |
+
 ## 片库
 
 - **抓取**：采集接口按更新时间增量翻页，其他源读取首页与各分类前几页；浏览到列表末尾时继续向后抓取

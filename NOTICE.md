@@ -36,6 +36,10 @@
 | --- | --- |
 | [python-build-standalone](https://github.com/astral-sh/python-build-standalone)（CPython 3.12） | PSF-2.0 等，许可文件随附 |
 | requests、lxml、pyquery、pycryptodome、pycryptodomex、beautifulsoup4、cachetools、ujson、pip 及其依赖 | Apache-2.0、BSD、MIT 等，见各包 `*.dist-info` |
+| [nodejs-mobile](https://github.com/nodejs-mobile/nodejs-mobile) 18.20.4（Android、iPhone） | MIT |
+| [Chaquopy](https://github.com/chaquo/chaquopy)（Android 的 CPython 3.12） | MIT |
+| [Python-Apple-support](https://github.com/beeware/Python-Apple-support)（iPhone 的 CPython 3.13） | MIT、PSF-2.0；编译的依赖取自 [pypi.flet.dev](https://docs.flet.dev/reference/binary-packages-android-ios) |
+| AndroidX WebKit | Apache-2.0 |
 
 ## 运行时依赖
 
