@@ -58,10 +58,11 @@ function resources() {
 function python(py) {
   const s = slice(path.join(py, 'Python.xcframework'), 'Python');
   const lib = path.join(APP, 'python', 'lib');
-  copy(path.join(s.dir, 'lib'), lib, (f) => !/__pycache__|[\\/](test|idlelib|tkinter|turtledemo|ensurepip|lib2to3|pydoc_data|config-[^\\/]*)([\\/]|$)|\.(a|dylib)$/.test(f));
+  // 标准库：各平台通用的在 xcframework 最外面，和芯片有关的（编译的模块）在各自那一份里
+  const xc = path.dirname(s.dir);
+  const from = [path.join(xc, 'lib'), path.join(s.dir, 'lib'), ...fs.readdirSync(s.dir).filter((x) => /^lib-arm64/.test(x)).map((x) => path.join(s.dir, x))].filter((d) => fs.existsSync(d) && fs.statSync(d).isDirectory());
+  for (const d of from) copy(d, lib, (f) => !/__pycache__|[\\/](test|idlelib|tkinter|turtledemo|ensurepip|lib2to3|pydoc_data|config-[^\\/]*)([\\/]|$)|\.(a|dylib)$/.test(f));
   const ver = fs.readdirSync(lib).find((x) => /^python3\.\d+$/.test(x));
-  // 有的包把平台专用的部分单独放在 lib-<架构> 里
-  for (const extra of fs.readdirSync(s.dir).filter((x) => /^lib-/.test(x) && x.includes('arm64'))) copy(path.join(s.dir, extra), lib);
   copy(path.join(py, SDK), path.join(APP, 'python-packages'), (f) => !/__pycache__/.test(f));
   copy(path.join(SRC, 'python'), path.join(APP, 'python-host'), (f) => !/__pycache__/.test(f));
   let n = 0;

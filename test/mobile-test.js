@@ -10,7 +10,7 @@ const { startHost, client } = require('./mobile-host');
 const NODE = process.env.EPHEMERA_NODE || 'node';
 const OS = process.env.EPHEMERA_OS || 'android';
 // iPhone 不让程序自己生成机器码：Node 用不带编译的方式运行，也就没有 WebAssembly
-const ARGS = OS === 'ios' ? ['--jitless', '--experimental-vm-modules', '--no-warnings'] : [];
+const ARGS = OS === 'ios' ? ['-r', path.join(__dirname, 'mobile-fetch.js'), '--jitless', '--experimental-vm-modules', '--no-warnings'] : [];
 const STAGE = path.join(__dirname, '..', 'mobile', 'build', 'stage');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0;

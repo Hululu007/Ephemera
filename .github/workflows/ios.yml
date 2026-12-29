@@ -18,6 +18,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node scripts/fetch-python-ios.js
+      - run: ls -R mobile/build/python-ios/Python.xcframework | head -60
       - run: node scripts/dist-ios.js --sim
       - run: node scripts/dist-ios.js
       - run: node test/ios-check.js
