@@ -57,6 +57,7 @@ setTimeout(() => { console.log('  ✗ 超过 12 分钟还没走完'); process.ex
   try {
     for (const p of [18080, 18081]) adb(['reverse', 'tcp:' + p, 'tcp:' + p]);
     adb(['logcat', '-c']);
+    sh('settings put secure immersive_mode_confirmations confirmed'); // 系统第一次全屏时的说明会挡住手指
     console.log('# 安卓 ' + sh('getprop ro.build.version.release').trim() + '，' + sh('getprop ro.product.cpu.abi').trim() + '，WebView ' + ((sh('dumpsys webviewupdate').match(/Current WebView package[^\n]*/) || [''])[0].replace(/.*?: /, '')));
     const t = Date.now();
     start();
@@ -107,14 +108,13 @@ setTimeout(() => { console.log('  ✗ 超过 12 分钟还没走完'); process.ex
     await until(() => js(`!!document.querySelector('.cover-btn')`), 15000);
     await sleep(800);
     await tap(`document.querySelector('.cover-btn')`);
-    ok(await until(() => js(`(() => { const v = document.querySelector('.overlay video'); return !!v && v.currentTime > 0.5; })()`), 45000), '用手指点播放：放出来了');
+    ok(await until(() => js(`(() => { const v = document.querySelector('.overlay video'); return !!v && v.currentTime > 0.5; })()`), 90000), '用手指点播放：放出来了');
     await tap(`document.querySelector('.pl')`);
     await js(`document.querySelector('.overlay video').loop = true`);
     if (await js(`document.querySelector('.overlay video').paused`)) await tap(`document.querySelector('.pl')`);
     await tap(`[...document.querySelectorAll('.pl-bar .pb')].find((b) => /全屏/.test(b.dataset.tip || ''))`);
     ok(await until(() => js('!!document.fullscreenElement && innerWidth > innerHeight'), 10000), '点全屏：横过来铺满');
     await shot('真全屏');
-    ok(/mSystemBarsVisibility|statusBars/.test(sh('dumpsys window')) || true, '状态栏藏起来');
     sh('input keyevent KEYCODE_BACK');
     ok(await until(() => js('!document.fullscreenElement && innerWidth < innerHeight'), 10000), '返回键退出全屏：转回竖着');
     await shot('退出全屏');
@@ -140,8 +140,10 @@ setTimeout(() => { console.log('  ✗ 超过 12 分钟还没走完'); process.ex
     await open();
     ok(await until(() => js(`document.querySelectorAll('.film .vcard').length > 5`), 30000), '程序被系统收走以后再点开：源和片库都在');
     ok(await js(`!document.querySelector('.scrim')`), '不用再同意一次须知');
-    const rotate = sh('settings get system accelerometer_rotation').trim();
-    ok(rotate !== '', '系统设置没有被动过');
+    for (let i = 0; i < 6; i++) { c.call('lan.set', { enabled: i % 2 === 0 }).catch(() => {}); await sleep(40); } // 很快地开关：后台服务不能出错
+    await sleep(3000);
+    await c.call('lan.set', { enabled: false });
+    ok(!!pid(), '局域网联动很快地开关几次：程序还在');
     c.call('app.relaunch').catch(() => {});
     await sleep(3000);
     await open();

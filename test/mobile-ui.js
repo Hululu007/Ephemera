@@ -50,7 +50,7 @@ async function steps({ js, shot, c, ok, sleep, host, os, demo }) {
     all += await js(`document.querySelector('.settings .body').innerText`);
     await fits('设置 ' + t);
   }
-  ok(!/托盘|老板键|窗口位置|硬件加速|Electron\n|外部播放器/.test(all) && (ios ? /WebKit/ : /WebView/).test(all) && /下载目录/.test(all), '手机上没有的功能（托盘、快捷键、窗口）不列出来');
+  ok(!/托盘|老板键|窗口位置|硬件加速|Electron\n|外部播放器/.test(all) && (ios || /WebView/.test(all)) && /下载目录/.test(all), '手机上没有的功能（托盘、快捷键、窗口）不列出来');
   await click('.settings .nav .item', '外观');
   await click('.settings .seg-item', '浅色');
   if (host) ok(await until(() => sent('theme').some((x) => x.p.mode === 'light')) && await until(() => sent('bars').some((x) => x.p.light === true)), '换成浅色：状态栏的字跟着变深');
@@ -93,7 +93,7 @@ async function steps({ js, shot, c, ok, sleep, host, os, demo }) {
   await js(`${bar('/全屏/')}.click()`, true);
   const full = () => js(`!!document.querySelector('.pl.fs')`);
   ok(await until(full, 4000), '进了全屏');
-  if (ios) ok(await js(`(() => { const r = document.querySelector('.pl').getBoundingClientRect(); return Math.round(r.width) === innerWidth && Math.round(r.height) === innerHeight; })()`), '播放器铺满整个屏幕');
+  if (ios) ok(await js(`(() => { const r = document.querySelector('.pl').getBoundingClientRect(); return Math.round(r.width) === innerWidth && Math.round(r.height) === innerHeight && document.querySelector('.pl').contains(document.elementFromPoint(innerWidth / 2, 40)) && document.querySelector('.pl').contains(document.elementFromPoint(60, 40)); })()`), '播放器铺满整个屏幕，顶栏让开了');
   await js(`${bar('/倍速/')}.click()`);
   await sleep(500);
   ok(await seen('.popover'), '全屏时点倍速：菜单看得见');

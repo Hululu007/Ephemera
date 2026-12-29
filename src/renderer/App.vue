@@ -302,6 +302,8 @@ onBeforeUnmount(() => { if (viewWatch) viewWatch(); offs.forEach((f) => f()); do
 .topbar::before { content: ''; position: absolute; inset: 0 0 -36px; pointer-events: none; z-index: -1; backdrop-filter: blur(16px); background: linear-gradient(color-mix(in srgb, var(--bg) 50%, transparent), transparent); -webkit-mask-image: linear-gradient(#000 34%, transparent); mask-image: linear-gradient(#000 34%, transparent); transition: opacity var(--t) var(--flow); }
 .topbar.clear::before { opacity: 0; }
 .topbar > * { pointer-events: auto; }
+/* 播放器自己铺满整页的时候（iPhone 版、iPhone 的浏览器）：顶栏让开 */
+.app:has(.pl.fill) .topbar { visibility: hidden; }
 .tabs.seg.tabbar.lens { backdrop-filter: url(#lens-bar) blur(5px) saturate(190%) brightness(1.08); }
 .no-lens .tabs.seg.tabbar.lens { backdrop-filter: var(--g-blur); }
 

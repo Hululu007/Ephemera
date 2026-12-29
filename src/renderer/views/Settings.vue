@@ -180,7 +180,7 @@
                 <Row label="Electron"><span class="muted">{{ info.electron }}</span></Row>
                 <Row label="Chromium"><span class="muted">{{ info.chrome }}</span></Row>
               </template>
-              <Row v-else :label="IOS ? 'WebKit' : 'WebView'"><span class="muted">{{ WEBVIEW }}</span></Row>
+              <Row v-else-if="!IOS" label="WebView"><span class="muted">{{ WEBVIEW }}</span></Row>
               <Row label="使用须知"><button class="btn" @click="setSetting({ disclaimerAgreed: false })">再看一遍</button></Row>
             </div>
             <div class="cap sec">许可</div>
@@ -222,7 +222,7 @@ const NAV = [
 const CLEAR = [{ id: 'site', name: '影视源' }, { id: 'parse', name: '解析源' }, { id: 'live', name: '直播源' }, { id: 'extra', name: '广告与嗅探规则' }, { id: 'history', name: '观看历史' }, { id: 'favorites', name: '收藏' }, { id: 'searches', name: '搜索记录' }];
 const tab = ref('look');
 const navBox = ref(null);
-const WEBVIEW = (/(?:Chrome|Version|AppleWebKit)\/([\d.]+)/.exec(navigator.userAgent) || [])[1] || '';
+const WEBVIEW = (/Chrome\/([\d.]+)/.exec(navigator.userAgent) || [])[1] || '';
 const s = reactive(JSON.parse(JSON.stringify(Object.assign({ sync: {}, barrage: { support: [] }, proxy: {}, sniffer: {} }, state.settings))));
 const info = ref({});
 const catStats = reactive({ total: 0, done: 0, failed: 0, updating: false, time: 0 });
