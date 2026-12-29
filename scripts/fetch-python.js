@@ -38,6 +38,8 @@ const PYV = PY.split('.').slice(0, 2).join('.');
 const EXE = WIN ? path.join(HOME, 'python.exe') : path.join(HOME, 'bin', 'python3');
 const SITE = WIN ? path.join(HOME, 'Lib', 'site-packages') : path.join(HOME, 'lib', 'python' + PYV, 'site-packages');
 const run = (cmd, args, opts) => execFileSync(cmd, args, Object.assign({ stdio: ['ignore', 'inherit', 'inherit'] }, opts));
+// Windows 上要用系统自带的那个：Git 带的 tar 会把盘符当成远程主机名
+const TAR = process.platform === 'win32' ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
 const rm = (p) => fs.rmSync(p, { recursive: true, force: true });
 
 function ready() {
@@ -156,7 +158,7 @@ function size(dir) { let n = 0; walk(dir, (p, e) => { if (e.isFile()) n += fs.st
     else if (crypto.createHash('sha256').update(fs.readFileSync(tgz)).digest('hex') !== SHA256) throw new Error('本地文件校验不一致');
     rm(OUT);
     fs.mkdirSync(OUT, { recursive: true });
-    run('tar', ['-xzf', tgz, '-C', OUT]);
+    run(TAR, ['-xzf', tgz, '-C', OUT]);
     if (!fs.existsSync(WIN ? EXE : path.join(HOME, 'bin', 'python' + PYV))) throw new Error('压缩包里没有 Python 解释器');
     console.log('安装依赖：' + PKGS.join(' '));
     installDeps(tmp);

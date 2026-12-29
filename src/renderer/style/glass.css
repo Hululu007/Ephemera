@@ -358,6 +358,10 @@ kbd { font: 11px var(--font); padding: 2px 6px; border-radius: 5px; color: var(-
   .empty { padding: 50px 6px; }
   .rail-box { gap: 10px; padding: 8px var(--pad) 12px; }
 }
+/* 手机版：弹窗让开状态栏和导航条 */
+.mobile .scrim { padding-top: calc(14px + var(--sat, 0px)); padding-bottom: calc(14px + var(--sab, 0px)); }
+/* 手机的网页引擎会在点到的地方盖一块灰底或蓝底：不要它，按下去的反应用播放器自己的 */
+html { -webkit-tap-highlight-color: transparent; }
 /* 触屏上没有「指针悬停」：点过以后不留着放大、浮出播放钮的样子，也不弹出文字提示 */
 @media (hover: none) {
   .tip::after { display: none; }

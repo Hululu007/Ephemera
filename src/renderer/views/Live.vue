@@ -1,9 +1,9 @@
 <template>
-  <div class="page live">
+  <div class="page live" :class="{ idle: !cur }">
     <div v-if="!lives.length" class="empty" style="flex:1">
       <div class="orb"><Icon name="live" /></div><b>还没有直播源</b>
       <span>导入的配置里如果带直播源会自动出现；也可以直接填一个 txt / m3u 地址</span>
-      <div class="row" style="margin-top:10px"><label class="field" style="width:380px"><Icon name="link" /><input v-model="customUrl" placeholder="https://…/live.m3u" @keydown.enter="addCustom" /></label><button class="btn primary" @click="addCustom">添加</button></div>
+      <div class="row add-row"><label class="field add-url"><Icon name="link" /><input v-model="customUrl" placeholder="https://…/live.m3u" @keydown.enter="addCustom" /></label><button class="btn primary" @click="addCustom">添加</button></div>
     </div>
     <template v-else>
       <aside class="side">
@@ -16,7 +16,7 @@
         <div v-if="error" class="faint" style="padding:10px">{{ error }}<br /><button class="btn sm" style="margin-top:8px" @click="loadLive(true)">重试</button></div>
       </aside>
       <section class="channels">
-        <div class="row" style="margin-bottom:12px">
+        <div class="row ch-head">
           <span class="h2 grow ell">{{ filter ? '搜索结果' : (groups[gi] || {}).name }}</span>
           <button v-if="state.settings.liveDelay !== false" class="btn sm" :class="{ spin: testing }" @click="testDelay"><Icon name="wifi" />测速</button>
           <button class="btn icon sm" :class="{ spin: loading }" title="刷新频道" @click="loadLive(true)"><Icon name="refresh" /></button>
@@ -52,7 +52,7 @@
           <Cast :open="castOpen" :media="playing ? { url: playing.url, src: playing.src, headers: playing.headers || {}, kind: playing.kind, title: cur ? cur.name : '直播' } : null" @close="castOpen = false" @started="player && player.pause()" />
           <div v-if="!cur" class="hint"><Icon name="live" style="width:40px;height:40px;opacity:.4" /><span>选择一个频道开始观看</span></div>
         </div>
-        <div v-if="cur" class="row wrap" style="margin:14px 0 12px;gap:8px">
+        <div v-if="cur" class="row wrap now-row">
           <span class="h2" style="margin-right:6px">{{ cur.name }}</span>
           <span v-for="(u, i) in cur.urls" :key="i" class="chip" :class="{ on: srcIndex === i }" @click="playChannel(cur, i)">{{ u.label || '源 ' + (i + 1) }}</span>
           <span class="grow"></span>
@@ -149,7 +149,7 @@ async function testDelay() {
   } catch (e) { toast(errMsg(e), 'error'); }
   testing.value = false;
 }
-async function external() { if (playing.value) { try { await call('play.external', { src: playing.value.src, title: cur.value.name }); } catch (e) { toast(errMsg(e), 'error'); } } }
+async function external() { if (playing.value) { try { await call('play.external', { src: playing.value.src, url: playing.value.url, title: cur.value.name }); } catch (e) { toast(errMsg(e), 'error'); } } }
 async function copy() { await call('app.copy', playing.value.url); toast('已复制', 'ok'); }
 async function addCustom() {
   if (!customUrl.value.trim()) return;
@@ -185,4 +185,31 @@ onDeactivated(() => { seq++; if (player.value) player.value.destroy(); playing.v
 .prog .t { width: 42px; font-variant-numeric: tabular-nums; color: var(--text-3); }
 .prog.past { opacity: 0.5; }
 .prog.now { color: var(--text); font-weight: 600; }
+
+.add-row { margin-top: 10px; }
+.add-url { width: 380px; }
+.now-row { margin: 14px 0 12px; gap: 8px; }
+.ch-head { margin-bottom: 12px; }
+/* 手机竖屏：画面在上，下面是直播源、分组和频道；还没选频道时画面先不占地方 */
+@media (max-width: 720px) {
+  .live { flex-direction: column; gap: 0; padding-bottom: 0 !important; }
+  .stage-col { order: -1; flex: none; overflow: visible; padding: 0; margin: 12px calc(-1 * var(--pad)) 0; }
+  .live.idle .stage-col { display: none; }
+  .pbox { max-height: 40vh; }
+  .pbox :deep(.pl) { border-radius: 0; box-shadow: none; }
+  .pbox :deep(.pl:not(.fs) .pl-top) { display: none; }
+  .now-row { margin: 10px var(--pad); gap: 6px; }
+  .now-row .h2 { flex: 1 1 100%; }
+  .epg { margin: 0 var(--pad) 10px; max-height: 88px; }
+  .side { width: auto; flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; }
+  .side > * { min-width: 0; margin: 0 0 10px !important; }
+  .side > .groups { grid-column: 1 / -1; display: flex; gap: 2px; overflow: auto hidden; scrollbar-width: none; margin: 0 calc(-1 * var(--pad)) 8px !important; padding: 0 calc(var(--pad) - 6px); }
+  .groups::-webkit-scrollbar { display: none; }
+  .groups .item { flex: none; gap: 6px; }
+  .channels { width: auto; flex: 1; }
+  .ch-head { margin-bottom: 6px; }
+  .ch-grid { padding: 0 0 calc(24px + var(--sab, 0px)); }
+  .add-row { flex-direction: column; align-self: stretch; }
+  .add-url { width: 100%; flex: none; }
+}
 </style>

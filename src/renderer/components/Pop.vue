@@ -1,6 +1,6 @@
 <template>
   <span ref="anchor" class="pop-anchor" @click="toggle"><slot :open="open" /></span>
-  <Teleport to="body">
+  <Teleport :to="state.full || 'body'">
     <Transition name="pop">
       <div v-if="open" ref="panel" class="popover glass strong" :class="{ quick }" :style="style" @click="onPanelClick"><slot name="content" :close="close" /></div>
     </Transition>
@@ -12,6 +12,7 @@
 <script setup>
 // 弹出层：从触发元素处弹性展开
 import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { state } from '../lib/store.js';
 
 const props = defineProps({ placement: { type: String, default: 'bottom-start' }, width: [Number, String], keep: Boolean, quick: Boolean, warm: Boolean });
 const emit = defineEmits(['open', 'close']);

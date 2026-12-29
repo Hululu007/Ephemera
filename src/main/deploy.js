@@ -8,6 +8,8 @@ const library = require('./library');
 const store = require('./store');
 const { parseLoose } = require('./util');
 
+const HERE = /^(android|ios)$/.test(process.platform) ? '这台设备' : '电脑';
+
 // 内置的 drpy 引擎；单独的 drpy 规则文件靠它运行
 const DRPY_ENGINE = 'assets://js/lib/drpy2.min.js';
 const LABEL = { cms: 'CMS 接口', 'cms-xml': 'CMS 接口', remote: 'T4 接口', js: 'JS 源', py: 'Python 源', xbpq: 'XBPQ 规则', xyq: 'XYQ 规则', spider: 'JS 源', rule: 'drpy 规则' };
@@ -75,7 +77,7 @@ function adopt(file) {
 async function importAs(src, mode, type) {
   const r = await library.importConfig(src, { mode, type });
   if (r.kind === 'depot') return { kind: 'depot', urls: r.urls, message: `这是多仓配置，里面有 ${r.urls.length} 个仓库` };
-  const jar = r.dropped ? `；另有 ${r.dropped} 个安卓 Jar 源电脑上跑不了，没有导入` : '';
+  const jar = r.dropped ? `；另有 ${r.dropped} 个安卓 Jar 源${HERE}上跑不了，没有导入` : '';
   if (!r.added && mode !== 'override') return { kind: 'config', added: 0, existed: true, dropped: r.dropped, stats: r.stats, message: '这份配置已经导入过了，没有新的影视源' };
   return { kind: 'config', added: r.added, dropped: r.dropped, stats: r.stats, message: `导入了配置：${r.added} 个影视源${jar}` };
 }
@@ -216,7 +218,7 @@ async function scan(dir, opts = {}) {
   if (counts.site) parts.push(`${counts.site} 个影视源`);
   if (counts.live) parts.push(`${counts.live} 个直播源`);
   const message = (parts.length ? `扫描了 ${files.length + jars.length} 个文件，部署了 ${parts.join('、')}` : `扫描了 ${files.length + jars.length} 个文件，没有找到新的可以部署的内容`)
-    + (counts.existed ? `，${counts.existed} 个已经在列表里` : '') + (counts.failed ? `，${counts.failed} 个失败` : '') + (counts.jar ? `，${counts.jar} 个 Jar / Dex 在电脑上无法运行` : '');
+    + (counts.existed ? `，${counts.existed} 个已经在列表里` : '') + (counts.failed ? `，${counts.failed} 个失败` : '') + (counts.jar ? `，${counts.jar} 个 Jar / Dex 在${HERE}上无法运行` : '');
   return { kind: 'scan', dir, results, counts, message };
 }
 

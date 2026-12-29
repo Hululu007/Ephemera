@@ -13,6 +13,7 @@ const MAX = 4;
 /** 程序自带的 Python（打包时放进 resources/pyrt）：Windows x64、Mac（Apple 芯片和 Intel 各一份） */
 function bundledPython(resDir, platform = process.platform, arch = process.arch) {
   if (!resDir) return null;
+  if (platform === 'android' || platform === 'ios') return 'python'; // 编在安装包里，由 mobile/node/child_process.js 起
   let exe = '';
   if (platform === 'win32' && arch === 'x64') exe = path.join(resDir, 'pyrt', 'win-x64', 'python', 'python.exe');
   else if (platform === 'darwin' && (arch === 'arm64' || arch === 'x64')) exe = path.join(resDir, 'pyrt', 'darwin-' + arch, 'python', 'bin', 'python3');

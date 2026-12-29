@@ -1,0 +1,71 @@
+plugins {
+    id 'com.android.application'
+    id 'com.chaquo.python'
+}
+
+def pkg = new groovy.json.JsonSlurper().parse(file('../../package.json'))
+def parts = pkg.version.tokenize('.')*.toInteger()
+def abis = (findProperty('abis') ?: 'arm64-v8a').tokenize(',')
+
+android {
+    namespace 'io.github.ephemera'
+    compileSdk 35
+    ndkVersion '28.2.13676358'
+
+    defaultConfig {
+        applicationId 'io.github.ephemera.app'
+        minSdk 26
+        targetSdk 34
+        versionCode parts[0] * 10000 + parts[1] * 100 + parts[2]
+        versionName pkg.version
+        ndk { abiFilters(*abis) }
+        externalNativeBuild { cmake { arguments '-DANDROID_STL=c++_shared' } }
+    }
+
+    signingConfigs {
+        release {
+            def store = System.getenv('EPHEMERA_KEYSTORE')
+            if (store) {
+                storeFile file(store)
+                storePassword System.getenv('EPHEMERA_KEYSTORE_PASSWORD')
+                keyAlias 'ephemera'
+                keyPassword System.getenv('EPHEMERA_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig System.getenv('EPHEMERA_KEYSTORE') ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    externalNativeBuild { cmake { path 'src/main/cpp/CMakeLists.txt' } }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    androidResources { noCompress 'zip' }
+    packaging { jniLibs { useLegacyPackaging true } }
+    lint { checkReleaseBuilds false }
+}
+
+chaquopy {
+    defaultConfig {
+        version '3.12'
+        pip {
+            install 'requests'
+            install 'lxml'
+            install 'pyquery'
+            install 'pycryptodome'
+            install 'pycryptodomex'
+            install 'beautifulsoup4'
+            install 'cachetools'
+            install 'pip'
+        }
+        extractPackages 'pip'
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.14.0'
+}

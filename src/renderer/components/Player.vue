@@ -1,5 +1,5 @@
 <template>
-  <div ref="box" class="pl" :class="{ idle: idle && playing && !menu, fs: isFull, fill }" @pointerdown="onDown" @pointermove="wake" @pointerleave="onLeave" @click="onStageClick" @dblclick="toggleFull">
+  <div ref="box" class="pl" :class="{ idle: idle && playing && !menu, fs: isFull, fill }" @pointerdown="onDown" @pointermove="wake" @pointerleave="onLeave" @click="onStageClick" @dblclick="onDouble">
     <video ref="video" class="pl-video" crossorigin="anonymous" playsinline
       @loadedmetadata="onMeta" @durationchange="onDur" @timeupdate="onTime" @progress="onProgress" @ended="$emit('ended')" @error="onVideoError"
       @playing="onPlaying" @pause="onPause" @waiting="buffering = true" @canplay="buffering = false" @volumechange="onVolume" @ratechange="rate = video.playbackRate"></video>
@@ -60,12 +60,12 @@
 
 <script setup>
 // 播放器：hls.js / mpegts.js / 原生，自绘控制条，弹幕层
-import { onBeforeUnmount, onMounted, ref, computed } from 'vue';
+import { onBeforeUnmount, onMounted, ref, computed, watch } from 'vue';
 import Hls from 'hls.js';
 import Icon from './Icon.vue';
 import Pop from './Pop.vue';
 import { Danmaku } from '../lib/danmaku.js';
-import { fmtTime, toast, state, setSetting, isWeb } from '../lib/store.js';
+import { fmtTime, toast, state, setSetting, isWeb, onBack } from '../lib/store.js';
 
 const props = defineProps({ title: String, hasNext: Boolean, qualities: Array, quality: { type: Number, default: 0 }, live: Boolean });
 const emit = defineEmits(['ended', 'time', 'error', 'playing', 'next', 'quality', 'cast', 'meta']);
@@ -241,8 +241,11 @@ function onVideoError() {
 }
 
 function togglePlay() { const v = video.value; if (!v || !ready.value) return; if (v.paused) v.play().catch(() => {}); else v.pause(); }
+// 画面上面的这些有自己的点法，点在它们上面不算点画面（全屏时菜单、弹窗也在播放器里面）
+const OVER = '.pl-bottom, .pl-status, .pl-big, .popover, .scrim, .toasts';
+function onDouble(e) { if (!e.target.closest(OVER)) toggleFull(); }
 function onStageClick(e) {
-  if (e.target.closest('.pl-bottom, .pl-status, .pl-big')) return;
+  if (e.target.closest(OVER)) return;
   clearTimeout(clickTimer);
   if (byTouch) { if (!wasHidden) togglePlay(); return; }
   // 点一下马上暂停、继续，不等。以前为了分清「点一下」和「双击全屏」要先等 220 毫秒，每次暂停都慢半拍；
@@ -269,8 +272,15 @@ function nativeFull() {
   }
   fill.value = true; isFull.value = true;
 }
+const appFull = window.ephemera && window.ephemera.full; // iPhone 版：网页里的一块区域不能全屏，由系统那一侧横过来、藏起状态栏，播放器铺满
 function toggleFull() {
   clearTimeout(clickTimer);
+  if (appFull) {
+    const v = video.value;
+    fill.value = isFull.value = !fill.value;
+    appFull(fill.value, v && v.videoWidth, v && v.videoHeight);
+    return;
+  }
   if (fill.value) { fill.value = false; isFull.value = false; return; }
   if (fsEl()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
   const b = box.value;
@@ -317,6 +327,8 @@ function seekStart(e) {
 function setDanmaku(list) { danmakuCount.value = list.length; dm.load(list); if (video.value) dm.seek(video.value.currentTime || 0); }
 function toggleDm() { dmOn.value = !dmOn.value; dm.setEnabled(dmOn.value); }
 
+watch(isFull, (on) => { if (on) state.full = box.value; else if (state.full === box.value) state.full = null; });
+const offBack = onBack(() => { if (!fill.value) return false; toggleFull(); return true; });
 const onFs = () => { if (fill.value) return; isFull.value = fsEl() === box.value; if (!isFull.value) turn(false); };
 onMounted(() => {
   dm = new Danmaku(dmLayer.value);
@@ -325,7 +337,7 @@ onMounted(() => {
   document.addEventListener('fullscreenchange', onFs);
   document.addEventListener('webkitfullscreenchange', onFs);
 });
-onBeforeUnmount(() => { destroy(); clearTimeout(idleTimer); clearTimeout(bubbleTimer); clearTimeout(clickTimer); document.removeEventListener('fullscreenchange', onFs); document.removeEventListener('webkitfullscreenchange', onFs); });
+onBeforeUnmount(() => { offBack(); if (appFull && fill.value) appFull(false); if (state.full === box.value) state.full = null; destroy(); clearTimeout(idleTimer); clearTimeout(bubbleTimer); clearTimeout(clickTimer); document.removeEventListener('fullscreenchange', onFs); document.removeEventListener('webkitfullscreenchange', onFs); });
 
 defineExpose({ play, destroy, pause: () => { const v = video.value; if (v) v.pause(); }, setStatus, fail, toggleFull, seek, seekTo, togglePlay, nudgeVolume, setRate, setDanmaku, current: () => ({ position: video.value ? video.value.currentTime : 0, duration: duration.value, ready: ready.value }), el: video });
 </script>
@@ -337,6 +349,9 @@ defineExpose({ play, destroy, pause: () => { const v = video.value; if (v) v.pau
   --g-rim: linear-gradient(150deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.05) 30%, rgba(255, 255, 255, 0.02) 66%, rgba(255, 255, 255, 0.16)); --g-inner: inset 0 1px 0 rgba(255, 255, 255, 0.1); --g-shadow: 0 12px 36px rgba(0, 0, 0, 0.45); --g-spec: rgba(255, 255, 255, 0.16);
   position: relative; width: 100%; height: 100%; background: #000; border-radius: var(--r); overflow: hidden; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); color: #fff; container-type: inline-size; isolation: isolate; }
 .pl.fs { border-radius: 0; }
+/* 全屏时让开刘海（只有手机版会有这几个量，别处都是 0） */
+.pl.fs .pl-bottom { padding-left: calc(14px + var(--sal, 0px)); padding-right: calc(14px + var(--sar, 0px)); }
+.pl.fs .pl-top { padding-left: calc(20px + var(--sal, 0px)); padding-right: calc(20px + var(--sar, 0px)); }
 /* 浏览器什么全屏都不给的时候：播放器自己铺满整个页面（不转方向） */
 .pl.fill { position: fixed; z-index: 9999; left: 0; top: 0; width: 100vw; height: 100vh; height: 100dvh; box-shadow: none; }
 .pl.idle { cursor: none; }
@@ -390,7 +405,11 @@ defineExpose({ play, destroy, pause: () => { const v = video.value; if (v) v.pau
   .pl-top { padding: 12px 14px 36px; font-size: 13.5px; }
   .pl-big { width: 62px; height: 62px; }
   .pl-big svg { width: 25px; height: 25px; }
-  .pl-card { padding: 16px 18px; gap: 10px; }
+  /* 提示卡片不压到控制条上 */
+  .pl-status { padding-bottom: 54px; }
+  .pl-card { padding: 12px 16px; gap: 8px; max-width: 88%; }
+  .pl-card > svg { display: none; }
+  .pl-msg { line-height: 1.45; font-size: 13px; }
 }
 /* 触屏：音量用机身的按键，进度条的圆点一直亮着好下手 */
 @media (pointer: coarse) {

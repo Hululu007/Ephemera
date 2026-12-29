@@ -17,3 +17,6 @@ Thumbs.db
 
 # 打包后启动检查的截图
 /smoke/
+
+# 手机版备好的主程序和下载的 Node
+/mobile/build/

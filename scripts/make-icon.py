@@ -2,7 +2,7 @@
 # 生成应用图标：把设计稿（build/icon-source.png，深色圆角方块上的米白色盘龙与碑）描成矢量图，再出各种尺寸。
 # 用法：python3 scripts/make-icon.py   需要 rsvg-convert、Pillow、opencv-python、potracer（pip install potracer）
 # 输出：build/icon.svg（矢量原稿）、icon-small.svg（16–32 像素和托盘用：同一个图，线条略加粗，小了也看得清）、
-#       icon.png（1024）、tray.png（64）、icon.ico（16–256）
+#       icon.png（1024）、tray.png（64）、icon.ico（16–256）、ios/res/icon.png（1024）
 import os, subprocess, sys, tempfile
 import numpy as np, cv2, potrace
 
@@ -87,6 +87,13 @@ if __name__ == '__main__':
     png('icon-small.svg', 64, os.path.join(out, 'tray.png'))
     from PIL import Image
     tmp = tempfile.mkdtemp()
+    # iPhone：圆角由系统切，底色铺满整个方块，不能有透明
+    import re
+    full = re.sub(r'd="[^"]*"', 'd="M0 0H1024V1024H0Z"', files['icon.svg'], count=1)
+    full = re.sub(r'(<path [^>]*fill-rule)', r'<g transform="translate(512 512) scale(0.92) translate(-512 -512)">\1', full, count=1).replace('</svg>', '</g></svg>')
+    f_ = os.path.join(tmp, 'ios.svg'); open(f_, 'w', encoding='utf-8').write(full)
+    subprocess.run(['rsvg-convert', '-w', '1024', '-h', '1024', f_, '-o', f_ + '.png'], check=True)
+    Image.open(f_ + '.png').convert('RGB').save(os.path.join(out, '..', 'ios', 'res', 'icon.png'), optimize=True)
     frames_ = []
     for size in (16, 24, 32, 48, 64, 128, 256):
         src = 'icon-small.svg' if size <= 32 else 'icon.svg'

@@ -54,7 +54,7 @@
       <div class="orb"><Icon :name="folder ? 'folder' : kind === 'live' ? 'live' : 'layers'" /></div>
       <b>{{ folder && !scope.length ? '这个文件夹还是空的' : list.length ? '没有匹配的条目' : `还没有${LABEL[kind]}` }}</b>
       <span v-if="folder && !scope.length">回到外面，点「批量管理」选中几个源，再点「移到文件夹」就放进来了</span>
-      <span v-else-if="!list.length">点右上角的「添加源」，粘贴链接或拖入文件就能自动部署</span>
+      <span v-else-if="!list.length">点右上角的「添加源」，粘贴链接或{{ isMobile ? '选择' : '拖入' }}文件就能自动部署</span>
     </div>
     <div v-else-if="!shown.length"></div>
 
@@ -70,7 +70,7 @@
         <div class="src-host ell" :title="it.api">{{ hostOf(it) }}<template v-if="it.group"> · {{ it.group }}</template></div>
         <div class="src-foot">
           <span class="src-state" :title="(status[it.id] && status[it.id].msg) || (deadOf(it) ? deadOf(it).msg : '')">
-            <template v-if="!it.supported"><i class="dot bad"></i>电脑上无法运行</template>
+            <template v-if="!it.supported"><i class="dot bad"></i>{{ HERE }}上无法运行</template>
             <template v-else-if="!status[it.id] && deadOf(it)"><i class="dot bad"></i>失效 · 连不上</template>
             <template v-else-if="!status[it.id]"><i class="dot" :class="{ ok: it.enabled !== false && health[it.id] && health[it.id].ok }"></i>{{ it.enabled === false ? '已关闭' : '已启用' }}</template>
             <template v-else-if="status[it.id].busy"><span class="spinner s"></span>检测中</template>
@@ -134,7 +134,7 @@
         <div v-if="confirm.items.length" class="names">
           <div v-for="x in confirm.items" :key="x.id" class="row"><span class="grow ell">{{ x.name }}</span><span class="faint ell" style="max-width:50%;font-size:12px">{{ confirm.purge && status[x.id] ? status[x.id].msg : hostOf(x) }}</span></div>
         </div>
-        <div v-if="confirm.jar.length" class="row"><span class="grow">同时删除 {{ confirm.jar.length }} 个电脑上无法运行的源<span class="faint">（安卓 Jar）</span></span><Sw :model-value="confirm.withJar" @change="(v) => { confirm.withJar = v; }" /></div>
+        <div v-if="confirm.jar.length" class="row"><span class="grow">同时删除 {{ confirm.jar.length }} 个{{ HERE }}上无法运行的源<span class="faint">（安卓 Jar）</span></span><Sw :model-value="confirm.withJar" @change="(v) => { confirm.withJar = v; }" /></div>
       </div>
       <template #foot>
         <button class="btn" @click="confirm = null">取消</button>
@@ -174,7 +174,7 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import { call, toast, errMsg, state, refresh } from '../lib/store.js';
+import { call, toast, errMsg, state, refresh, onBack, isMobile, HERE } from '../lib/store.js';
 import Icon from './Icon.vue';
 import Sel from './Sel.vue';
 import Seg from './Seg.vue';
@@ -374,7 +374,15 @@ async function checkAll(all) {
 watch(() => state.lib.stats, load, { deep: true });
 watch([folder, group, type, q], () => { limit.value = STEP; });
 onMounted(load);
-onBeforeUnmount(() => { if (moreIo) moreIo.disconnect(); });
+// 手机上的返回：正在批量选就先退出批量，在文件夹里就先回到外面
+const offBack = onBack(() => {
+  if (state.view !== 'sources' || state.overlay) return false;
+  if (picking.value) { stopPicking(); return true; }
+  if (group.value && sorted.value) { group.value = ''; return true; }
+  if (folder.value) { openFolder(''); return true; }
+  return false;
+});
+onBeforeUnmount(() => { offBack(); if (moreIo) moreIo.disconnect(); });
 defineExpose({ edit, load, loadHealth });
 </script>
 
@@ -423,4 +431,19 @@ defineExpose({ edit, load, loadHealth });
 .frow { display: flex; align-items: center; gap: 12px; }
 .frow.top { align-items: flex-start; }
 .frow > span:first-child { width: 78px; flex: none; color: var(--text-2); }
+
+@media (max-width: 720px) {
+  .bar-row { flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .bar-row > .grow { display: none; }
+  .bar-row .find { width: auto; flex: 1 1 100%; }
+  .bar-row > .muted { flex: 1 1 100%; }
+  .bar-row .btn { padding: 0 12px; font-size: 13px; }
+  .crumb { flex-wrap: wrap; }
+  .fold-grid, .src-grid { grid-template-columns: 1fr; gap: 10px; }
+  .frow { flex-direction: column; align-items: stretch; gap: 6px; }
+  .frow > span:first-child { width: auto; padding: 0; }
+  .frow > .grow { flex: none; }
+  .row-src { gap: 10px; padding-inline: 12px; }
+}
+@media (hover: none) { .src-acts { opacity: 1; } }
 </style>

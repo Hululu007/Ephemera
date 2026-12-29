@@ -14,7 +14,7 @@
           <div class="lan-inner">
             <span v-if="kept === 'wait'" class="spinner"></span>
             <template v-else-if="kept === 'on'">
-              <div v-if="!on.urls.length" class="lan-warn">这台电脑没有连上局域网</div>
+              <div v-if="!on.urls.length" class="lan-warn">{{ isMobile ? '没有连上 Wi-Fi' : '这台电脑没有连上局域网' }}</div>
               <template v-else>
                 <!-- 二维码：码点是连成一片的圆角，颜色跟着主题走（深色主题是亮点，浅色主题是暗点），直接画在窗口上，不另外垫底 -->
                 <div class="lan-qr" role="img" aria-label="二维码">
@@ -43,7 +43,7 @@
 <script setup>
 // 局域网联动：开关、二维码、地址、校验码
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import { call, on as listen, toast, errMsg } from '../lib/store.js';
+import { call, on as listen, toast, errMsg, isMobile } from '../lib/store.js';
 import Icon from './Icon.vue';
 import Sheet from './Sheet.vue';
 import Sw from './Sw.vue';

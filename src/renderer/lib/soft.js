@@ -19,7 +19,7 @@ function source(url) {
     if (u.origin === location.origin) return { src: u.href, cors: '' };
     // 手机上海报走的是电脑旁边那个端口（单独一条通道，不和接口抢）。地址不变，这样用的还是页面上那张海报已经下好的那一份，
     // 不用再下一遍；那个端口认校验过的设备，所以要带上凭据去要
-    if (/^https?:$/.test(location.protocol) && u.hostname === location.hostname && u.pathname === '/img') return { src: u.href, cors: 'use-credentials' };
+    if (!window.ephemera && /^https?:$/.test(location.protocol) && u.hostname === location.hostname && u.pathname === '/img') return { src: u.href, cors: 'use-credentials' };
     return { src: u.href, cors: 'anonymous' };
   } catch { return null; }
 }
