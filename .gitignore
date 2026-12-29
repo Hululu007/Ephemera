@@ -14,3 +14,6 @@ Thumbs.db
 /data/
 # 随程序发的 Python 运行环境：用 npm run fetch:python 下载，不进仓库
 /resources/pyrt/
+
+# 打包后启动检查的截图
+/smoke/
