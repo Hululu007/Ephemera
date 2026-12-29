@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      EPHEMERA_NO_SANDBOX: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: 单元测试
+        run: npm test
+      - name: Python 爬虫桥
+        run: npm run test:py
+      - name: 构建界面
+        run: npm run build
+      - name: 主进程接口测试
+        run: xvfb-run -a npx electron --no-sandbox --disable-gpu test/main-test.js
+
+  e2e:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    env:
+      EPHEMERA_NO_SANDBOX: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: 界面端到端测试
+        run: xvfb-run -a -s "-screen 0 1480x940x24" npx electron --no-sandbox --disable-gpu test/e2e.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-screenshots
+          path: test/out/

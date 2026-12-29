@@ -1,0 +1,125 @@
+{
+  "name": "ephemera",
+  "productName": "Ephemera",
+  "version": "1.0.0",
+  "description": "桌面影视播放器，兼容 TVBox / CatVod / drpy 源",
+  "main": "src/main/main.js",
+  "author": "浮生缀影录 Contributors",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "dev": "vite build && electron .",
+    "build": "vite build",
+    "start": "electron .",
+    "test": "node test/api-test.js && node test/m3u8-test.js && node test/adapter-test.js && node test/museum-test.js && node test/datadir-test.js && node test/fg-test.js && node test/animeko-test.js && node test/library-test.js && node test/lan-test.js && node test/catalog-test.js && node test/store-test.js",
+    "test:py": "node test/py-test.js",
+    "test:main": "electron test/main-test.js",
+    "test:e2e": "vite build && electron test/e2e.js",
+    "test:lan": "vite build && electron test/lan-e2e.js",
+    "fetch:python": "node scripts/fetch-python.js",
+    "dist:win": "node scripts/fetch-python.js && vite build && electron-builder --win dir --x64",
+    "dist:mac": "node scripts/dist-mac.js",
+    "dist:linux": "vite build && electron-builder --linux",
+    "dist:win:setup": "node scripts/fetch-python.js && vite build && electron-builder --win nsis --x64"
+  },
+  "dependencies": {
+    "@jitl/quickjs-wasmfile-release-sync": "^0.32.0",
+    "cheerio": "^1.2.0",
+    "http-proxy-agent": "^9.1.0",
+    "https-proxy-agent": "^9.1.0",
+    "iconv-lite": "^0.7.3",
+    "json5": "^2.2.3",
+    "opencc-js": "^1.4.2",
+    "quickjs-emscripten-core": "^0.32.0",
+    "socks-proxy-agent": "^10.1.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.11",
+    "electron": "^45.3.2",
+    "electron-builder": "^26.18.0",
+    "hls.js": "^1.7.4",
+    "mpegts.js": "^1.8.2",
+    "qrcode": "^1.5.4",
+    "vite": "^8.3.8",
+    "vue": "^3.5.45"
+  },
+  "build": {
+    "appId": "io.github.ephemera.app",
+    "productName": "Ephemera",
+    "copyright": "AGPL-3.0-only",
+    "asar": true,
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "package.json",
+      "LICENSE",
+      "NOTICE.md",
+      "src/main/**/*",
+      "dist/renderer/**/*",
+      "resources/**/*",
+      "build/icon.png",
+      "build/tray.png",
+      "!resources/pyrt/darwin-*{,/**/*}",
+      "!**/*.map",
+      "!**/__pycache__",
+      "!**/node_modules/*/{CHANGELOG.md,README.md,readme.md,*.d.ts,*.d.mts}"
+    ],
+    "electronLanguages": [
+      "zh-CN",
+      "zh-TW",
+      "en-US"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "浮生缀影录",
+      "uninstallDisplayName": "浮生缀影录",
+      "artifactName": "Ephemera-${version}-win-x64-setup.${ext}"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "category": "public.app-category.entertainment",
+      "icon": "build/icon.png",
+      "identity": null,
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "CFBundleDisplayName": "浮生缀影录",
+        "NSLocalNetworkUsageDescription": "局域网联动（手机扫码观看）和投屏需要访问局域网里的设备。"
+      }
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "AudioVideo",
+      "icon": "build/icon.png",
+      "artifactName": "Ephemera-${version}-linux-${arch}.${ext}"
+    },
+    "publish": null,
+    "asarUnpack": [
+      "resources/**"
+    ]
+  }
+}

@@ -1,0 +1,136 @@
+/* 设计变量：纯黑舞台 + 中性玻璃，颜色只留给海报和画面 */
+:root {
+  --font: "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", system-ui, sans-serif;
+  --display: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Code", Consolas, Menlo, monospace;
+
+  /* 动效曲线：全部是没有回弹的缓出，像水流一样先快后慢地停下来。
+     --spring 这个名字是历史遗留，现在和 --flow 是同一条曲线 */
+  --flow: cubic-bezier(0.22, 1, 0.36, 1);
+  --glide: cubic-bezier(0.45, 0, 0.15, 1);
+  --spring: var(--flow);
+  --soft: var(--flow);
+  --out: var(--flow);
+  --t-fast: 190ms;
+  --t: 400ms;
+  --t-slow: 620ms;
+  /* 换界面用的那一下淡入：点了就开始，各处都是同一套——切栏目、点开和关掉一个窗口、换一组内容。
+     透明度和位移各走各的：
+     · 透明度走 --fade，380 毫秒。这条曲线平缓，第一帧就开始变，一百毫秒时才到一半，眼睛跟得上，看得出是「淡」进来的；
+     · 位移走 --flow，560 毫秒，从下面 16 像素的地方上来。开头走得快，后半段是慢慢停稳，所以收尾是滑进去的，不是顿住。
+     上一版两样都用 --flow 走 260 毫秒：--flow 头两帧就走完一半、一百毫秒走完九成，淡入等于没有，看着就是生硬地换了一下 */
+  --t-view: 380ms;
+  --t-rise: 560ms;
+  --fade: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  --rise: 16px;
+  --enter: viewfade var(--t-view) var(--fade) backwards, viewrise var(--t-rise) var(--flow) backwards;
+
+  /* 圆角分级：海报 < 面板 < 弹层；按钮和标签用全圆角 */
+  --r-xs: 6px;
+  --r-sm: 10px;
+  --r: 14px;
+  --r-lg: 20px;
+  --bar: 56px;
+  --pad: clamp(24px, 3.6vw, 56px);
+
+  /* 画面上的进度色：中性强调色时固定为白 */
+  --play: #fff;
+  --on-play: #000;
+  --danger: #ff453a;
+  --ok: #30d158;
+  --warn: #ffd60a;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #000;
+  --bg-2: #0d0d0e;
+  --surface: rgba(255, 255, 255, 0.055);
+  --text: #f5f5f7;
+  --text-2: rgba(235, 235, 245, 0.62);
+  --text-3: rgba(235, 235, 245, 0.34);
+  --line: rgba(255, 255, 255, 0.1);
+  --accent: #fff;
+  --on-accent: #000;
+  /* 玻璃：底色很淡，主要靠背后的内容、边缘的高光和折射来成形 */
+  --g-fill: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.05));
+  --g-fill-strong: linear-gradient(180deg, rgba(60, 60, 64, 0.5), rgba(28, 28, 30, 0.58));
+  --g-fill-thin: rgba(255, 255, 255, 0.08);
+  --g-hover: rgba(255, 255, 255, 0.14);
+  --g-active: rgba(255, 255, 255, 0.2);
+  --g-blur: blur(20px) saturate(190%) brightness(1.08);
+  --g-blur-strong: blur(44px) saturate(190%) brightness(0.92);
+  /* 描边的高光带一点冷暖变化，像黑曜石边缘的虹彩 */
+  --g-rim: linear-gradient(140deg, rgba(255, 255, 255, 0.62), rgba(170, 205, 255, 0.2) 22%, rgba(255, 255, 255, 0.03) 52%, rgba(255, 175, 225, 0.16) 80%, rgba(255, 255, 255, 0.34));
+  --g-inner: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 -1px 0 rgba(255, 255, 255, 0.05), inset 0 0 20px rgba(255, 255, 255, 0.035);
+  --g-shadow: 0 18px 50px rgba(0, 0, 0, 0.42), 0 2px 10px rgba(0, 0, 0, 0.24);
+  --g-shadow-lift: 0 28px 70px rgba(0, 0, 0, 0.6);
+  --g-spec: rgba(200, 220, 255, 0.2);
+  --seg-pill: linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.14));
+  --seg-pill-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 2px 10px rgba(0, 0, 0, 0.18);
+  --scrim: rgba(0, 0, 0, 0.42);
+  --tint-o: 0.3;
+  /* 五彩斑斓的黑：四团彩光都压得很暗 */
+  --iris-a: rgba(96, 78, 255, 0.17);
+  --iris-b: rgba(0, 176, 196, 0.12);
+  --iris-c: rgba(220, 64, 148, 0.11);
+  --iris-d: rgba(220, 156, 48, 0.08);
+  --poster: #1c1c1e;
+  --poster-shadow: 0 20px 48px rgba(0, 0, 0, 0.7);
+  --ripple: rgba(255, 255, 255, 0.2);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f6f5f7;
+  --bg-2: #fff;
+  --surface: rgba(255, 255, 255, 0.62);
+  --text: #1d1d1f;
+  --text-2: rgba(60, 60, 67, 0.72);
+  --text-3: rgba(60, 60, 67, 0.42);
+  --line: rgba(0, 0, 0, 0.08);
+  --accent: #1d1d1f;
+  --on-accent: #fff;
+  --g-fill: linear-gradient(180deg, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.6));
+  --g-fill-strong: linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.62));
+  --g-fill-thin: rgba(0, 0, 0, 0.05);
+  --g-hover: rgba(0, 0, 0, 0.085);
+  --g-active: rgba(0, 0, 0, 0.13);
+  --g-blur: blur(20px) saturate(190%);
+  --g-blur-strong: blur(44px) saturate(190%);
+  --g-rim: linear-gradient(140deg, rgba(255, 255, 255, 1), rgba(196, 220, 255, 0.75) 22%, rgba(255, 255, 255, 0.25) 52%, rgba(255, 205, 232, 0.7) 80%, rgba(255, 255, 255, 0.95));
+  --g-inner: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 0 20px rgba(255, 255, 255, 0.3);
+  --g-shadow: 0 16px 44px rgba(0, 0, 0, 0.13), 0 2px 8px rgba(0, 0, 0, 0.06);
+  --g-shadow-lift: 0 26px 60px rgba(0, 0, 0, 0.2);
+  /* 浅色下指针的高光不用白色（白上加白只会把字洗掉），用一点很淡的冷色 */
+  --g-spec: rgba(120, 165, 255, 0.16);
+  --seg-pill: linear-gradient(180deg, #fff, rgba(255, 255, 255, 0.82));
+  --seg-pill-shadow: 0 2px 8px rgba(0, 0, 0, 0.1), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+  --scrim: rgba(236, 236, 240, 0.5);
+  --tint-o: 0.13;
+  /* 五彩斑斓的白：珍珠母的粉、蓝、紫、黄，都很淡 */
+  --iris-a: rgba(255, 158, 196, 0.26);
+  --iris-b: rgba(120, 196, 255, 0.28);
+  --iris-c: rgba(178, 156, 255, 0.24);
+  --iris-d: rgba(255, 214, 140, 0.26);
+  --poster: #e3e3e7;
+  --poster-shadow: 0 18px 40px rgba(0, 0, 0, 0.24);
+  --ripple: rgba(0, 0, 0, 0.1);
+  --danger: #e5271c;
+  --ok: #1f9d4c;
+  --warn: #b77a00;
+}
+
+/* 减少动效：关掉的是「一直在动」和「跟着鼠标动」的那些——背后漂着的光、大图的缓缓流动和自动轮播、海报没到时的扫光、
+   水波、海报跟着鼠标倾斜；换界面时不再有位移，只留淡入淡出（新旧交叠着化过去照旧）。
+   以前这个开关是把所有时长压成 1 毫秒：淡入淡出也一起没了，换什么都是硬切，换海报时就是闪一下；转圈的等待图标也跟着不转了 */
+:root.calm { --rise: 0px; --t-rise: var(--t-view); }
+/* 这里以前还有一条：系统那边关了动画（Windows「设置 → 辅助功能 → 视觉效果 → 动画效果」关着，或者性能选项调成了「最佳性能」）
+   就把上面这些时长全部压成 1 毫秒。结果在这样的电脑上，凡是用这几个时长的地方——换界面的淡入、弹窗、开关——
+   全都成了硬切，怎么调时长都「看不出来」，只有写死时长的那几处（顶上导航的滑块）照常。
+   动效关不关现在只听播放器自己设置里的「减少动效」 */
+
+/* 手机竖屏（局域网访问）：页边和顶栏收窄一点 */
+@media (max-width: 720px) {
+  :root { --pad: 16px; --bar: 52px; }
+}

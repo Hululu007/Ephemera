@@ -1,0 +1,10 @@
+# 文本统一用 LF 存，免得在 Windows 上改一行变成整份改动
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.ts binary
+*.flv binary
+*.mp4 binary
+# 随带的第三方库不计入语言统计
+resources/jslib/** linguist-vendored
+test/fixtures/** linguist-vendored

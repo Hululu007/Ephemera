@@ -1,0 +1,372 @@
+/* 基础样式与通用组件 */
+* { box-sizing: border-box; }
+html, body, #app { margin: 0; height: 100%; overflow: hidden; }
+body { font: 14px/1.5 var(--font); color: var(--text); background: var(--bg); -webkit-font-smoothing: antialiased; user-select: none; }
+input, textarea { user-select: text; font: inherit; color: inherit; }
+button { font: inherit; color: inherit; }
+a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+h1, h2, h3, p { margin: 0; }
+::selection { background: color-mix(in srgb, var(--text) 28%, transparent); }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text) 18%, transparent); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--text) 34%, transparent); }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+/* 整页的滚动条换成浮在上面的那根（lib/scrollbar.js），不再在右边让出一条槽 */
+.page, .overlay, .page-scroll { scrollbar-width: none; }
+.page::-webkit-scrollbar, .overlay::-webkit-scrollbar, .page-scroll::-webkit-scrollbar { display: none; }
+.vbar { position: fixed; z-index: 60; top: 0; right: 0; width: 14px; height: 0; display: none; opacity: 0; pointer-events: none; transition: opacity 260ms var(--flow); }
+.vbar.on { display: block; }
+.vbar.on.show { opacity: 1; pointer-events: auto; }
+.vbar > i { position: absolute; top: 0; right: 3px; width: 6px; border-radius: 6px; background: color-mix(in srgb, var(--text) 30%, transparent); box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--bg, #000) 30%, transparent); transition: width 160ms var(--flow), right 160ms var(--flow), background 160ms var(--flow); }
+.vbar:hover > i, .vbar.drag > i { width: 9px; right: 2px; background: color-mix(in srgb, var(--text) 48%, transparent); }
+:focus-visible { outline: 2px solid color-mix(in srgb, var(--text) 70%, transparent); outline-offset: 2px; }
+input:focus-visible, textarea:focus-visible { outline: none; }
+
+/* ---------- 背景：黑底上一层缓慢流动的光，颜色取自当前的海报 ---------- */
+.backdrop { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: var(--bg); }
+/* 这一层铺的是一张事先算好的小虚化图（lib/soft.js），本身不带滤镜：它慢慢漂、上面的东西滚动，都只是贴图。
+   只有图读不出来的时候（.raw）才退回「原图 + 实时虚化」 */
+.backdrop .tint { position: absolute; inset: -18%; background-size: cover; background-position: center; opacity: 0; transition: opacity 1600ms var(--glide); animation: drift 46s var(--glide) infinite alternate; will-change: transform, opacity; }
+.backdrop .tint.raw { filter: blur(110px) saturate(150%); }
+.backdrop .tint.b { animation-duration: 58s; animation-direction: alternate-reverse; }
+.backdrop .tint.on { opacity: var(--tint-o); }
+/* 四团很淡的彩光，各自慢慢漂：黑底上像油膜的反光，白底上像珍珠母的光泽。颜色在 tokens.css 里，故意调得很轻 */
+.backdrop .iris { position: absolute; width: 78vmax; height: 78vmax; border-radius: 50%; animation: drift 70s var(--glide) infinite alternate; will-change: transform; }
+.backdrop .iris.a { left: -30vmax; top: -40vmax; background: radial-gradient(closest-side, var(--iris-a), transparent); }
+.backdrop .iris.b { right: -34vmax; top: -30vmax; background: radial-gradient(closest-side, var(--iris-b), transparent); animation-duration: 88s; animation-direction: alternate-reverse; }
+.backdrop .iris.c { right: -22vmax; bottom: -46vmax; background: radial-gradient(closest-side, var(--iris-c), transparent); animation-duration: 96s; }
+.backdrop .iris.d { left: -26vmax; bottom: -44vmax; background: radial-gradient(closest-side, var(--iris-d), transparent); animation-duration: 110s; animation-direction: alternate-reverse; }
+.backdrop .veil { position: absolute; inset: 0; background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 22%, transparent), color-mix(in srgb, var(--bg) 52%, transparent)); }
+@keyframes drift { from { transform: translate3d(-4%, -3%, 0) scale(1.06) rotate(-2deg); } to { transform: translate3d(5%, 4%, 0) scale(1.22) rotate(3deg); } }
+/* 「减少动效」开着：这几团光停在中间的位置不漂；海报没到时不扫光；弹出来的东西只淡入淡出，不带位移和缩放 */
+:root.calm .backdrop .tint, :root.calm .backdrop .iris { animation: none; transform: translate3d(0.5%, 0.5%, 0) scale(1.14); }
+:root.calm .vcard .poster.wait, :root.calm .sk { animation: none; }
+:root.calm .pop-enter-from, :root.calm .pop-leave-to, :root.calm .sheet-enter-from .sheet-body, :root.calm .sheet-leave-to .sheet-body, :root.calm .over-enter-from, :root.calm .over-leave-to, :root.calm .toast-enter-from, :root.calm .toast-leave-to { transform: none; }
+/* 手指点一下就是点一下：不留着等「是不是要双击放大」 */
+html { touch-action: manipulation; }
+/* 点开了片子、搜索结果盖在上面的时候，背后这几团光先停着不动：一圈要一两分钟，看不出停没停，但省下每一帧都要合成的几层大图，画面和滚动更顺 */
+.has-overlay .backdrop .tint, .has-overlay .backdrop .iris { animation-play-state: paused; }
+
+/* ---------- 玻璃 ---------- */
+:where(.glass) { position: relative; }
+.glass { background: var(--g-fill); backdrop-filter: var(--g-blur); border-radius: var(--r); box-shadow: var(--g-inner), var(--g-shadow); isolation: isolate; }
+/* 一圈渐变描边：左上和右下亮，像玻璃边缘接住的光 */
+.glass::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: var(--g-rim); -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; z-index: 2; }
+.glass.strong { background: var(--g-fill-strong); backdrop-filter: var(--g-blur-strong); }
+/* 页面里的面板：半透明，直接透出背后流动的光，不单独做模糊（省性能） */
+.glass.thin { background: var(--surface); backdrop-filter: none; box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 9%, transparent); }
+.glass.thin::before { background: linear-gradient(160deg, color-mix(in srgb, #fff 26%, transparent), color-mix(in srgb, #fff 5%, transparent) 40%, color-mix(in srgb, #fff 3%, transparent) 70%, color-mix(in srgb, #fff 14%, transparent)); }
+.glass.flat { box-shadow: var(--g-inner); }
+/* 折射：背后的画面在玻璃边缘被挤压弯曲。bar 用于长条，dot 用于圆形 */
+.lens { backdrop-filter: url(#lens-bar) blur(5px) saturate(190%) brightness(1.08); }
+.lens.dot { backdrop-filter: url(#lens-dot) blur(4px) saturate(190%) brightness(1.08); }
+.no-lens .lens, .no-lens .lens.dot { backdrop-filter: var(--g-blur); }
+/* 指针高光 */
+.glow::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(200px circle at var(--mx, 50%) var(--my, 0%), var(--g-spec), transparent 66%); opacity: 0; transition: opacity var(--t) var(--flow); pointer-events: none; z-index: 0; }
+/* 高光垫在内容下面：文字和图标不会被它洗白 */
+.glow > * { z-index: 1; }
+.glow:hover::after { opacity: 1; }
+/* 水波：按下时从指针位置荡开一圈 */
+.ripples { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; z-index: 1; }
+.ripples i { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, var(--ripple), transparent); transform: translate(-50%, -50%) scale(0); animation: ripple 900ms var(--flow) forwards; }
+@keyframes ripple { to { transform: translate(-50%, -50%) scale(1); opacity: 0; } }
+
+/* ---------- 按钮 ---------- */
+:where(.btn, .tip, .chip, .item) { position: relative; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 34px; padding: 0 16px; border: 0; border-radius: 999px; cursor: pointer; white-space: nowrap; background: var(--g-fill-thin); transition: transform var(--t) var(--flow), background var(--t) var(--flow), color var(--t-fast) var(--flow), opacity var(--t-fast) var(--flow); font-weight: 500; }
+.btn:hover { background: var(--g-hover); }
+.btn:active { transform: scale(0.97); background: var(--g-active); transition-duration: 160ms; }
+.btn:disabled { opacity: 0.4; pointer-events: none; }
+.btn.primary { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.btn.primary:hover { background: color-mix(in srgb, var(--accent) 82%, var(--bg)); }
+.btn.primary:active { background: color-mix(in srgb, var(--accent) 68%, var(--bg)); }
+/* 压在图片上的次要按钮 */
+.btn.over { background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.12)); color: #fff; backdrop-filter: blur(18px) saturate(190%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
+.btn.over:hover { background: linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.2)); }
+.btn.ghost { background: transparent; color: var(--text-2); }
+.btn.ghost:hover { background: var(--g-fill-thin); color: var(--text); }
+.btn.danger { color: var(--danger); }
+.btn.sm { height: 28px; padding: 0 12px; font-size: 12.5px; }
+.btn.lg { height: 44px; padding: 0 24px; font-size: 15.5px; font-weight: 600; }
+.btn.icon { width: 34px; padding: 0; }
+.btn.icon.sm { width: 28px; }
+.btn.icon.lg { width: 44px; }
+.btn.on { background: var(--g-active); color: var(--text); }
+.btn svg { width: 17px; height: 17px; flex: none; transition: transform var(--t) var(--spring); }
+.btn.lg svg { width: 19px; height: 19px; }
+.btn.spin svg { animation: spin 0.9s linear infinite; }
+
+/* ---------- 输入 ---------- */
+.field { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: var(--r-sm); background: var(--g-fill-thin); box-shadow: inset 0 0 0 1px transparent; transition: box-shadow var(--t-fast) var(--out), background var(--t-fast); min-width: 0; }
+.field:hover { background: var(--g-hover); }
+.field:focus-within { background: var(--g-fill-thin); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 62%, transparent); }
+.field input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; }
+.field input::placeholder, textarea::placeholder { color: var(--text-3); }
+.field svg { width: 16px; height: 16px; color: var(--text-3); flex: none; }
+.field.sq { border-radius: var(--r-sm); }
+.field.round { border-radius: 999px; }
+textarea.area { width: 100%; border: 0; outline: 0; resize: vertical; padding: 11px 13px; border-radius: var(--r-sm); background: var(--g-fill-thin); box-shadow: inset 0 0 0 1px transparent; font: 12.5px/1.6 var(--mono); transition: box-shadow var(--t-fast) var(--out); }
+textarea.area:focus { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 62%, transparent); }
+
+/* ---------- 标签 ---------- */
+/* 点一下：底色和字很快地换过去，按下时轻轻缩一点，没有别的 */
+.chip { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 12px; border-radius: 999px; font-size: 12.5px; color: var(--text-2); background: var(--g-fill-thin); cursor: pointer; transition: transform 160ms var(--flow), background 160ms var(--fade), color 160ms var(--fade); white-space: nowrap; }
+.chip:hover { color: var(--text); background: var(--g-hover); }
+.chip:active { transform: scale(0.97); transition-duration: 160ms; }
+.chip.on { color: var(--on-accent); background: var(--accent); font-weight: 600; }
+.chip.static { cursor: default; pointer-events: none; }
+/* 带滑块的一排标签（v-pill，lib/fx.js）：选中的底色是单独的一块实心滑块，盖在标签上面滑过去；
+   滑块里装着这排标签的一份影子（.chip-shadow，字是反色），所以滑到哪儿字都看得清。标签自己的字始终是平常的颜色 */
+.chips.has-pill { position: relative; }
+.chip-pill { position: absolute; z-index: 2; overflow: hidden; font-style: normal; border-radius: 999px; background: var(--accent); opacity: 0; pointer-events: none; transition-property: left, right, top, height, opacity; transition-timing-function: var(--flow); }
+.chip-pill .chip-shadow { position: absolute; left: 0; top: 0; margin: 0; overflow: visible !important; transition-property: left, top; transition-timing-function: var(--flow); }
+.chip-pill .chip-shadow .chip { background: transparent !important; color: var(--on-accent) !important; transition: none; }
+.chip-pill .chip-shadow > :not(.chip) { visibility: hidden; }
+.chips.has-pill > .chip.on, .chips.has-pill > .chip.on:hover { background: transparent; color: var(--text-2); }
+.tag { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 5px; font-size: 10.5px; font-weight: 600; background: var(--g-fill-thin); color: var(--text-2); flex: none; }
+.tag.k-jar { color: var(--danger); }
+/* 描边小方框：年份、评分这类短信息 */
+.box { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 4px; font-size: 11.5px; font-weight: 600; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 50%, transparent); }
+
+/* ---------- 开关 ---------- */
+.sw { position: relative; width: 44px; height: 26px; flex: none; cursor: pointer; }
+.sw input { position: absolute; opacity: 0; inset: 0; cursor: pointer; margin: 0; }
+/* 开关里那颗圆钮和顶上「影视 / 历史 / 源管理」的滑块是同一种走法（Seg.vue）：靠左、右两条边定位，
+   往哪边去，哪边的边先到（380 毫秒），后面那条边慢慢跟上（700 毫秒），所以是先被拉长、再收拢，像一滴水。
+   曲线和时长都和那块滑块一样。过渡写在「要去的那个状态」上，所以开和关各用各的先后 */
+.sw i { position: absolute; inset: 0; border-radius: 26px; background: color-mix(in srgb, var(--text) 18%, transparent); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.2); transition: background 520ms var(--flow); pointer-events: none; }
+.sw i::after { content: ''; position: absolute; top: 3px; bottom: 3px; left: 3px; right: 21px; border-radius: 20px; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); transition: left 380ms var(--flow), right 700ms var(--flow), background 520ms var(--flow); }
+.sw input:checked + i { background: var(--accent); }
+.sw input:checked + i::after { left: 21px; right: 3px; background: var(--on-accent); transition: left 700ms var(--flow), right 380ms var(--flow), background 520ms var(--flow); }
+/* 按住的时候圆钮朝要去的那边探出去一点 */
+.sw:active i::after { right: 14px; }
+.sw:active input:checked + i::after { left: 14px; right: 3px; }
+
+/* ---------- 滑块 ---------- */
+input[type=range].slider { appearance: none; height: 22px; background: transparent; cursor: pointer; margin: 0; }
+input[type=range].slider::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--track, var(--accent)) var(--p, 50%), color-mix(in srgb, var(--track, var(--text)) 22%, transparent) var(--p, 50%)); }
+input[type=range].slider::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: #fff; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.4); transition: transform var(--t) var(--spring); }
+input[type=range].slider:hover::-webkit-slider-thumb { transform: scale(1.15); }
+input[type=range].slider:active::-webkit-slider-thumb { transform: scale(1.3); }
+
+/* ---------- 布局工具 ---------- */
+.row { display: flex; align-items: center; gap: 10px; }
+.col { display: flex; flex-direction: column; }
+.wrap { flex-wrap: wrap; }
+.grow { flex: 1; min-width: 0; }
+.muted { color: var(--text-2); }
+.faint { color: var(--text-3); }
+.ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mono { font-family: var(--mono); font-size: 12px; }
+.drag { -webkit-app-region: drag; }
+.nodrag { -webkit-app-region: no-drag; }
+.h1 { font: 700 28px/1.2 var(--display); letter-spacing: -0.015em; }
+.h2 { font: 600 18px/1.3 var(--display); letter-spacing: -0.005em; }
+.cap { font-size: 12.5px; font-weight: 500; color: var(--text-2); }
+
+/* ---------- 列表行（设置、菜单） ---------- */
+.group { border-radius: var(--r); overflow: hidden; }
+.group > .line { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 9px 16px; position: relative; }
+.group > .line + .line::before { content: ''; position: absolute; left: 16px; right: 0; top: 0; height: 1px; background: var(--line); }
+.line .lab { flex: none; width: 176px; }
+.line .lab small { display: block; color: var(--text-3); font-size: 12px; line-height: 1.35; margin-top: 1px; }
+.item { display: flex; align-items: center; gap: 10px; padding: 8px 11px; border-radius: 8px; cursor: pointer; color: var(--text-2); transition: background var(--t-fast), color var(--t-fast), transform var(--t) var(--spring); min-width: 0; }
+.item:hover { background: var(--g-fill-thin); color: var(--text); }
+.item:active { transform: scale(0.99); }
+.item.on { background: var(--g-hover); color: var(--text); font-weight: 600; }
+.item.off { opacity: 0.4; }
+
+/* ---------- 海报卡片 ---------- */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 30px 14px; }
+/* 海报的淡入和别处换界面是同一个动作、同一个时长：一放进来就开始，整屏一起到，不再一张张错开（错开等于把时间拖长了） */
+.vcard { cursor: pointer; min-width: 0; perspective: 900px; animation: var(--enter); animation-delay: var(--enter-delay, 0s); }
+/* 往下滚会一页页接着加，一页里的海报越攒越多。离屏幕远的海报不排版、不画，快滚到跟前（上下各留一屏半）才算：
+   攒到三千张时，窗口改一下大小从一百多毫秒降到十毫秒以内，滚动每一帧从八十多毫秒回到十几毫秒。
+   没画过的先按 300 像素高占位，画过一次就记住真实的高度。鼠标放上去时海报会放大一点、带一圈阴影，
+   要伸到卡片外面去，所以裁剪的边界往外放 72 像素 */
+.grid > .vcard { content-visibility: auto; contain-intrinsic-block-size: auto 300px; overflow-clip-margin: 72px; }
+/* 倾斜（3D 变换）只在鼠标放上去的那一张上有。以前每张海报平时就带着一个角度为 0 的 3D 变换，
+   浏览器会给每一张单独开一个合成层：一屏 120 张就是 120 多层、多占十几兆显存，滚动时每一帧都要把它们重新拼一遍 */
+.vcard .poster { position: relative; aspect-ratio: 2 / 3; border-radius: var(--r-sm); overflow: hidden; background: var(--poster); transition: transform var(--t) var(--out), box-shadow var(--t) var(--out); }
+.vcard:hover .poster { transform: rotateX(var(--rx, 0)) rotateY(var(--ry, 0)) scale(1.04); box-shadow: var(--poster-shadow); transition-duration: 380ms, var(--t); }
+.vcard:active .poster { transform: scale(0.985); transition-duration: 180ms; }
+/* 海报没到之前的那道扫光只扫四遍（五六秒）。以前是没完没了地扫：屏幕下面还没轮到加载的、图坏了的海报会一直扫下去，
+   页面放着不动也每一帧都在重画。扫完停在看不见那道光的位置，就是一块素底 */
+.vcard .poster.wait { background: linear-gradient(100deg, var(--poster) 30%, color-mix(in srgb, var(--text) 10%, var(--poster)) 50%, var(--poster) 70%); background-size: 240% 100%; background-position: 135% 0; animation: postwait 1.4s linear 4; }
+@keyframes postwait { to { background-position: -36.4% 0; } }
+.vcard .poster img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; }
+.vcard .poster img.in { opacity: 1; animation: imgin var(--t-view) var(--fade); }
+.vcard .poster img.in.now { animation: none; }
+/* 换内容时拓下来的旧的一格（Film.vue 的 commit）：只是一张会淡出去的静止画面，里面什么都不再动 */
+.grid-ghost, .grid-ghost * { animation: none !important; transition: none !important; }
+.grid-ghost .vcard { content-visibility: visible; }
+@keyframes imgin { from { opacity: 0; } }
+/* 高光随指针移动，外加一圈细描边 */
+.vcard .poster::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(70% 55% at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, 0.2), transparent 72%); opacity: 0; transition: opacity var(--t) var(--out); pointer-events: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24); }
+.vcard:hover .poster::after { opacity: 1; }
+.vcard .ph { position: absolute; inset: 0; display: grid; place-items: center; padding: 14px; text-align: center; font: 600 17px/1.35 var(--display); color: var(--text-3); background: linear-gradient(165deg, color-mix(in srgb, var(--text) 13%, var(--poster)), var(--poster)); }
+.vcard .badge { position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 9px 7px; font-size: 11.5px; font-weight: 500; line-height: 1.3; color: #fff; background: linear-gradient(transparent, rgba(0, 0, 0, 0.78)); }
+.vcard .corner { position: absolute; top: 7px; left: 7px; max-width: calc(100% - 14px); }
+.vcard .corner.r { left: auto; right: 7px; }
+/* 海报上的小标签、播放钮都不再做背后的虚化：一页上百张海报，每张都带一块虚化，滚动时每一帧都要重算；
+   垫在倾斜、放大的海报里，虚化出来的那一块还会和它上面的图标对不齐。改成不透明度高一点的底色，看上去一样，滚起来顺 */
+.vcard .mark { display: inline-flex; align-items: center; height: 19px; padding: 0 6px; border-radius: 5px; font-size: 11px; font-weight: 500; color: #fff; background: rgba(0, 0, 0, 0.66); max-width: 100%; }
+.vcard .mark.hot { background: var(--danger); font-weight: 600; }
+.vcard .play { position: absolute; right: 9px; bottom: 9px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: linear-gradient(180deg, rgba(255, 255, 255, 0.36), rgba(255, 255, 255, 0.18)), rgba(18, 18, 20, 0.44); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 6px 18px rgba(0, 0, 0, 0.35); opacity: 0; transform: translateY(6px); transition: opacity var(--t) var(--flow), transform var(--t) var(--flow); z-index: 1; }
+.vcard:hover .play { opacity: 1; transform: none; }
+/* 三角形在图标那一格里本来就是按重心摆在正中的（三角形要这样看上去才居中），外面不用再往右推：以前多推了 2 像素，三角就偏到圆圈右边去了 */
+.vcard .play svg { width: 14px; height: 14px; display: block; }
+.vcard .name { margin-top: 9px; font-size: 13.5px; font-weight: 500; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.vcard .sub { font-size: 12px; color: var(--text-3); margin-top: 2px; }
+.vcard.wide .poster { aspect-ratio: 16 / 9; }
+.vcard.square .poster { aspect-ratio: 1; }
+
+/* 骨架屏 */
+.sk { border-radius: var(--r-sm); background: linear-gradient(100deg, color-mix(in srgb, var(--text) 6%, transparent) 30%, color-mix(in srgb, var(--text) 12%, transparent) 50%, color-mix(in srgb, var(--text) 6%, transparent) 70%); background-size: 240% 100%; animation: shimmer 1.4s linear infinite; }
+@keyframes shimmer { to { background-position: -240% 0; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+.spinner { width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid color-mix(in srgb, currentColor 22%, transparent); border-top-color: currentColor; animation: spin 0.8s linear infinite; display: inline-block; vertical-align: middle; flex: none; }
+.spinner.s { width: 14px; height: 14px; border-width: 2px; }
+
+/* ---------- 空状态 ---------- */
+.empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 70px 20px; color: var(--text-2); text-align: center; animation: var(--enter); animation-delay: var(--enter-delay, 0s); }
+.empty .orb { color: var(--text-3); margin-bottom: 6px; }
+.empty .orb svg { width: 40px; height: 40px; }
+.empty b { color: var(--text); font: 600 19px/1.3 var(--display); }
+
+/* ---------- 过渡 ----------
+   换界面的淡入各处是同一套（时长和曲线在 tokens.css）：透明度走 --fade、位移走 --flow，点了就开始。
+   进来时位移比透明度多走一小段（慢慢停稳）；出去时两样一起走完，不拖着。
+   只动透明度和位移（这两样显卡直接合成，不用重画），不带会动的虚化 */
+/* 整屏交叠着换（lib/fx.js 的 crossfade：点开片子、返回、切栏目、影视页换类型和筛选）：旧画面淡出、新画面同时淡入，中间不空、不闪。
+   整屏是一张图化到另一张图，不给哪一块单独起名——单独起名的那一块会跟着框的大小被拉伸（标签被压扁、拉长），
+   带毛玻璃的还会在过渡期间丢掉背后的虚化。过渡期间照常能点：盖在上面的那层不接鼠标 */
+::view-transition, ::view-transition-group(*), ::view-transition-image-pair(*), ::view-transition-old(*), ::view-transition-new(*) { pointer-events: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 200ms; animation-timing-function: var(--fade); }
+/* 整屏交叠着换的时候（点开片子、返回、切栏目），播放页不再自己浮上来、沉下去，栏目页也不再自己淡入：画面本身已经在化开了 */
+html.vt .over-enter-active, html.vt .over-leave-active { transition: none !important; }
+html.vt .over-enter-from { opacity: 1 !important; transform: none !important; }
+html.vt .over-leave-active { display: none !important; }
+.overlay { --rise: 0px; }
+@keyframes viewfade { from { opacity: 0; } }
+@keyframes viewrise { from { transform: translateY(var(--rise)); } }
+.fade-enter-active { transition: opacity var(--t-view) var(--fade), transform var(--t-rise) var(--flow); }
+.fade-leave-active { transition: opacity var(--t-view) var(--fade), transform var(--t-view) var(--fade); }
+.fade-enter-from { opacity: 0; transform: translateY(var(--rise)); }
+.fade-leave-to { opacity: 0; }
+.pop-enter-active { transition: opacity var(--t-view) var(--fade), transform var(--t-rise) var(--flow); }
+.pop-leave-active { transition: opacity var(--t-view) var(--fade), transform var(--t-view) var(--fade); }
+.pop-enter-from, .pop-leave-to { opacity: 0; transform: scale(0.94) translateY(-10px); }
+.sheet-enter-active, .sheet-leave-active { transition: opacity var(--t-view) var(--fade); }
+.sheet-leave-active { pointer-events: none; }
+.sheet-enter-active .sheet-body { transition: transform var(--t-rise) var(--flow), opacity var(--t-view) var(--fade); }
+.sheet-leave-active .sheet-body { transition: transform var(--t-view) var(--fade), opacity var(--t-view) var(--fade); }
+.sheet-enter-from, .sheet-leave-to { opacity: 0; }
+.sheet-enter-from .sheet-body { transform: translateY(22px) scale(0.965); opacity: 0; }
+.sheet-leave-to .sheet-body { transform: translateY(10px) scale(0.975); opacity: 0; }
+/* quick：局域网联动、下载这两个小窗口出来得利落一点——同一套淡入，时长短一截、起步的位移小一点，不显得厚重 */
+/* 小窗口（局域网联动、下载）：出来、收起都轻快些，不拖着 */
+.quick.pop-enter-active, .quick.sheet-enter-active { --t-view: 160ms; --t-rise: 240ms; }
+.quick.pop-leave-active, .quick.sheet-leave-active { --t-view: 130ms; }
+.quick.sheet-enter-from .sheet-body { transform: translateY(12px) scale(0.98); }
+.quick.pop-enter-from { transform: scale(0.97) translateY(-6px); }
+/* 源管理里的添加源、新建文件夹、手动填写这几个窗口：里面的东西（结果一条条出来、分段切换、按钮和输入框的反馈）也跟着快一截 */
+.scrim.quick .sheet-main:not(.bare), .scrim.quick .sheet-foot { --t-view: 200ms; --t-rise: 300ms; --t: 240ms; --t-fast: 130ms; }
+/* 提示：从下面轻轻浮上来，停一会儿，再原地慢慢淡掉；不挪位置、不突然消失 */
+.toast-enter-active { transition: opacity var(--t-view) var(--fade), transform var(--t-rise) var(--flow); }
+.toast-leave-active { transition: opacity 620ms var(--glide), transform 620ms var(--glide); }
+.toast-move { transition: transform var(--t-rise) var(--flow); }
+.toast-enter-from { opacity: 0; transform: translateY(16px) scale(0.96); }
+.toast-leave-to { opacity: 0; transform: translateY(-6px) scale(0.985); }
+/* 切栏目：旧的一页立刻让位，新的一页放进来的那一刻开始淡入，中间不留空白（见 App.vue 里的 viewWatch）。
+   fade-in 给页面里面换内容的地方用（换一组选集、换一个分组、换一页设置）：新的那一块一放进来就淡入，不等旧的先退场 */
+.view-in, .fade-in { animation: var(--enter); animation-delay: var(--enter-delay, 0s); }
+/* 进场的淡入只演一层（lib/enter.js）：正在进场的那一页里面，带淡入的东西起点往前拨十秒——一建出来就是演完的样子 */
+.view-in { animation-delay: 0s; --enter-delay: -10s; }
+/* 点开一部片子、返回：整页浮上来，再沉下去 */
+.over-enter-active { transition: opacity var(--t-view) var(--fade), transform var(--t-rise) var(--flow); }
+.over-leave-active { transition: opacity var(--t-view) var(--fade), transform var(--t-view) var(--fade); pointer-events: none; }
+.over-enter-from { opacity: 0; transform: translateY(26px) scale(0.985); }
+.over-leave-to { opacity: 0; transform: translateY(16px) scale(0.99); }
+.list-enter-active { transition: opacity var(--t-view) var(--fade), transform var(--t-rise) var(--flow); }
+.list-leave-active { transition: opacity var(--t-view) var(--fade), transform var(--t-view) var(--fade); }
+.list-move { transition: transform var(--t-rise) var(--flow); }
+.list-enter-from, .list-leave-to { opacity: 0; transform: translateY(var(--rise)); }
+.list-leave-active { position: absolute; }
+
+
+/* ---------- 遮罩与弹层 ---------- */
+.scrim { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; background: var(--scrim); backdrop-filter: blur(14px) saturate(140%); padding: 30px; }
+.sheet-body { width: min(560px, 100%); max-height: min(86vh, 900px); display: flex; flex-direction: column; border-radius: 26px; overflow: hidden; }
+.sheet-head { display: flex; align-items: center; gap: 10px; padding: 18px 20px 12px; }
+.sheet-main { padding: 4px 20px 20px; overflow: auto; }
+.sheet-main.bare { padding: 18px 18px 20px; }
+.sheet-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 20px 18px; }
+.popover { position: fixed; z-index: 400; min-width: 180px; max-height: 62vh; overflow: auto; padding: 6px; border-radius: 18px; transform-origin: var(--ox, 50%) var(--oy, 0); }
+/* 小气泡平时是透明的，但只要写着背后的虚化，浏览器就得一直给它留一层、每一帧算一遍：改成鼠标停上去才带 */
+.tip::after { content: attr(data-tip); position: absolute; left: 50%; top: calc(100% + 12px); transform: translateX(-50%) translateY(-4px); padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; color: var(--text); background: var(--g-fill-strong); box-shadow: var(--g-inner), var(--g-shadow); opacity: 0; pointer-events: none; transition: opacity var(--t-fast) var(--flow), transform var(--t) var(--flow); z-index: 50; }
+.tip:hover::after { opacity: 1; transform: translateX(-50%); transition-delay: 380ms; backdrop-filter: var(--g-blur-strong); }
+.tip.up::after { top: auto; bottom: calc(100% + 12px); }
+
+/* 进度条、状态点 */
+.bar { height: 4px; border-radius: 4px; background: color-mix(in srgb, var(--text) 14%, transparent); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width var(--t) var(--out); }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); flex: none; }
+.dot.ok { background: var(--ok); }
+.dot.bad { background: var(--danger); }
+.dot.onair { background: var(--danger); animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.35; transform: scale(0.8); } }
+.md { line-height: 1.7; white-space: pre-wrap; word-break: break-word; user-select: text; }
+kbd { font: 11px var(--font); padding: 2px 6px; border-radius: 5px; color: var(--text-3); background: var(--g-fill-thin); flex: none; }
+
+/* ---------- 横向片单 ---------- */
+.rail { position: relative; margin: 0 calc(-1 * var(--pad)); }
+.rail-box { display: flex; gap: 14px; overflow-x: auto; padding: 10px var(--pad) 16px; scroll-padding: 0 var(--pad); scroll-snap-type: x proximity; scrollbar-width: none; }
+.rail-box::-webkit-scrollbar { display: none; }
+.rail-box > * { flex: none; scroll-snap-align: start; }
+/* 翻页的小圆钮：和顶栏、返回键是同一种玻璃，落在页边的留白里，对着海报的中线。
+   平时不出现；指针移到片单的这一端（Rail.vue 里判断）才浮出来，移开就收回去 */
+.rail-nav { position: absolute; top: calc((100% - 78px) / 2 + 10px - 19px); width: 38px; height: 38px; border: 0; padding: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: var(--text); background: var(--g-fill-strong); box-shadow: var(--g-inner), 0 6px 18px color-mix(in srgb, #000 26%, transparent); isolation: isolate; opacity: 0; pointer-events: none; transform: translateX(var(--from)) scale(0.92); transition: opacity var(--t-fast) var(--flow), transform var(--t) var(--flow); z-index: 3; }
+.rail-nav::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: var(--g-rim); -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
+.rail-nav::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--g-hover); opacity: 0; transition: opacity var(--t-fast) var(--flow); pointer-events: none; }
+.rail-nav.prev { left: max(8px, calc((var(--pad) - 38px) / 2)); --from: -8px; --nudge: -1.5px; }
+.rail-nav.next { right: max(8px, calc((var(--pad) - 38px) / 2)); --from: 8px; --nudge: 1.5px; }
+.rail-nav svg { position: relative; z-index: 1; width: 17px; height: 17px; stroke-width: 2; transition: transform var(--t) var(--flow); }
+.rail-nav.show { opacity: 1; pointer-events: auto; transform: none; backdrop-filter: var(--g-blur-strong); }
+.rail-nav.show:hover::after { opacity: 1; }
+.rail-nav.show:hover svg { transform: translateX(var(--nudge)); }
+.rail-nav.show:active { transform: scale(0.94); transition-duration: 140ms; }
+
+/* ---------- 手机竖屏（局域网访问）：同一套组件，尺寸收一收 ---------- */
+@media (max-width: 720px) {
+  .grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 18px 10px; }
+  .grid > .vcard { contain-intrinsic-block-size: auto 215px; }
+  .vcard .name { margin-top: 7px; font-size: 12.5px; }
+  .vcard .sub { font-size: 11px; }
+  .vcard .mark { height: 17px; padding: 0 5px; font-size: 10px; }
+  .vcard .badge { padding: 18px 7px 6px; font-size: 10.5px; }
+  .vcard .corner { top: 5px; left: 5px; max-width: calc(100% - 10px); }
+  .vcard .corner.r { right: 5px; }
+  .h1 { font-size: 22px; }
+  .h2 { font-size: 16.5px; }
+  .scrim { padding: 14px; }
+  .sheet-body { border-radius: 22px; max-height: 88%; }
+  .sheet-head { padding: 16px 16px 10px; }
+  .sheet-main { padding: 4px 16px 16px; }
+  .sheet-foot { padding: 10px 16px 16px; }
+  .popover { max-width: calc(100vw - 20px); }
+  .empty { padding: 50px 6px; }
+  .rail-box { gap: 10px; padding: 8px var(--pad) 12px; }
+}
+/* 触屏上没有「指针悬停」：点过以后不留着放大、浮出播放钮的样子，也不弹出文字提示 */
+@media (hover: none) {
+  .tip::after { display: none; }
+  .vcard:hover .poster { transform: none; box-shadow: none; }
+  .vcard:hover .poster::after { opacity: 0; }
+  .vcard:hover .play { opacity: 0; }
+  .rail-nav { display: none; }
+}
+/* 触屏上滚动条只是个位置提示，不接手指，免得挡住右边缘的点按 */
+@media (pointer: coarse) {
+  .vbar, .vbar.on.show { pointer-events: none; }
+}

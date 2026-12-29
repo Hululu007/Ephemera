@@ -1,0 +1,16 @@
+node_modules/
+dist/
+release/
+test/out/
+__pycache__/
+*.pyc
+*.log
+/*.exe
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+# 程序运行时存的数据（设置、源、观看记录、资料库、缓存）：只留在自己电脑上，不进仓库
+/data/
+# 随程序发的 Python 运行环境：用 npm run fetch:python 下载，不进仓库
+/resources/pyrt/
