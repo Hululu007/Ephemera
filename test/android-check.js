@@ -16,7 +16,7 @@ const { steps, until, BASE } = require('./mobile-ui');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0;
 const ok = (c, m) => { if (!c) failed++; console.log((c ? '  ✓ ' : '  ✗ ') + m); };
-const adb = (args, o) => execFileSync('adb', args, Object.assign({ encoding: 'utf8', maxBuffer: 1 << 28 }, o));
+const adb = (args, o) => execFileSync('adb', args, Object.assign({ encoding: 'utf8', maxBuffer: 1 << 28, timeout: 60000 }, o));
 const sh = (cmd, o) => adb(['shell', cmd], o);
 
 /** 接上界面（MainActivity 里的网页）的调试接口 */
@@ -42,6 +42,8 @@ async function connect() {
   const js = async (expression, userGesture = false) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture }); if (r.result.exceptionDetails) throw new Error((r.result.exceptionDetails.exception || {}).description || r.result.exceptionDetails.text); return r.result.result.value; };
   return { js, errors, close: () => ws.close(), call: (...a) => js(`window.ephemera.invoke(${a.map((x) => (x === undefined ? 'undefined' : JSON.stringify(x))).join(',')})`) };
 }
+
+setTimeout(() => { console.log('  ✗ 超过 12 分钟还没走完'); process.exit(1); }, 12 * 60000).unref();
 
 (async () => {
   fs.mkdirSync(SHOTS, { recursive: true });
@@ -148,7 +150,7 @@ async function connect() {
   } catch (e) { failed++; console.log('  ✗ 异常 ' + e.stack); await shot('出错时').catch(() => {}); }
   const bad = crashes();
   ok(!bad.length, '没有崩溃' + (bad.length ? '：\n' + bad.slice(0, 40).join('\n') : ''));
-  fs.writeFileSync(path.join(SHOTS, 'logcat.txt'), adb(['logcat', '-d']));
+  try { fs.writeFileSync(path.join(SHOTS, 'logcat.txt'), adb(['logcat', '-d'])); } catch { /* 系统没回应 */ }
   console.log(failed ? `\n失败 ${failed} 项` : '\n全部通过');
   process.exit(failed ? 1 : 0);
 })();

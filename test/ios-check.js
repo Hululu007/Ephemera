@@ -17,13 +17,15 @@ const { steps, until, ENV } = require('./mobile-ui');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0;
 const ok = (c, m) => { if (!c) failed++; console.log((c ? '  ✓ ' : '  ✗ ') + m); };
-const sim = (args, opts) => execFileSync('xcrun', ['simctl', ...args], Object.assign({ encoding: 'utf8', maxBuffer: 1 << 28 }, opts));
+const sim = (args, opts) => execFileSync('xcrun', ['simctl', ...args], Object.assign({ encoding: 'utf8', maxBuffer: 1 << 28, timeout: 300000 }, opts));
 
 function device() {
   const all = JSON.parse(sim(['list', 'devices', 'available', '-j'])).devices;
   const list = Object.entries(all).filter(([k]) => /iOS/.test(k)).sort((a, b) => a[0].localeCompare(b[0], 'en', { numeric: true })).pop()[1];
   return (list.find((d) => /^iPhone \d+$/.test(d.name)) || list.find((d) => /iPhone/.test(d.name))).udid;
 }
+
+setTimeout(() => { console.log('  ✗ 超过 15 分钟还没走完'); process.exit(1); }, 15 * 60000).unref();
 
 (async () => {
   fs.mkdirSync(SHOTS, { recursive: true });

@@ -122,7 +122,8 @@ async function steps({ js, shot, c, ok, sleep, host, os, demo }) {
   else ok(file && path.dirname(file.file) === (ios ? host.downloads : path.join(host.downloads, '浮生缀影录')) && fs.statSync(file.file).size > 1000, '下载：存进系统的「下载/浮生缀影录」' + (file ? '（' + path.basename(file.file) + '）' : ''));
   if (host) ok(sent('alive').some((x) => x.p.on && /下载/.test(x.p.why)), '下载时让系统在后台留着程序，放完就不留了');
   await back();
-  ok(await js(`!document.querySelector('.overlay')`) || (await back(), await js(`!document.querySelector('.overlay')`)), '返回键离开播放页');
+  if (!await until(() => js(`!document.querySelector('.overlay')`), 3000)) await back();
+  ok(await until(() => js(`!document.querySelector('.overlay')`), 5000), '返回键离开播放页');
   ok(await js('window.__back()') === false, '在首页再按返回键：回桌面');
   await click('[data-nav=downloads]');
   await fits('下载列表');

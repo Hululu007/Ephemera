@@ -9,8 +9,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 34, target: google_apis }
-          - { api: 36, target: google_apis }
+          - { api: 34, target: google_apis, gpu: swangle_indirect }
+          - { api: 36, target: google_apis, gpu: swangle_indirect }
+          - { api: 36, target: google_apis, gpu: lavapipe }
+          - { api: 29, target: google_apis, gpu: swangle_indirect }
+    timeout-minutes: 30
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -42,12 +45,12 @@ jobs:
           arch: x86_64
           profile: pixel_6
           ram-size: 4096M
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim
           script: |
             adb install -g release/*-debug.apk
-            SHOTS=android-${{ matrix.api }} node test/android-check.js
+            SHOTS=android-${{ matrix.api }}-${{ matrix.gpu }} node test/android-check.js
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: smoke-android-${{ matrix.api }}
+          name: smoke-android-${{ matrix.api }}-${{ matrix.gpu }}
           path: smoke/
