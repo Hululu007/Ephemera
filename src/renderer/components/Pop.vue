@@ -45,6 +45,15 @@ function place() {
 let settleTimer = 0;
 function settle() { place(); clearTimeout(settleTimer); settleTimer = setTimeout(() => { if (open.value) place(); }, 360); }
 
+// 开着的时候按钮又挪了地方（转方向后让开刘海、控制条换了高度，这些不一定有通知）：跟过去
+let watchTimer = 0;
+let lastAt = '';
+function follow() {
+  const a = anchor.value && anchor.value.getBoundingClientRect();
+  if (!a) return;
+  const at = `${Math.round(a.left)},${Math.round(a.top)},${Math.round(a.width)},${innerWidth},${innerHeight}`;
+  if (at !== lastAt) { lastAt = at; place(); }
+}
 function onMoved(e) { if (e.propertyName === 'transform' && anchor.value && e.target.contains(anchor.value)) place(); }
 
 function toggle() { open.value ? close() : show(); }
@@ -70,6 +79,8 @@ watch(open, (v) => {
   document[fn]('keydown', onKey, true);
   document[fn]('transitionend', onMoved, true);
   window[fn]('resize', settle);
+  clearInterval(watchTimer);
+  if (v) { lastAt = ''; watchTimer = setInterval(follow, 250); }
 });
 onMounted(() => {
   if (!props.warm) return;
@@ -79,7 +90,7 @@ onMounted(() => {
     requestAnimationFrame(() => requestAnimationFrame(() => { pre.value = false; }));
   }, { timeout: 3000 }), 1500);
 });
-onBeforeUnmount(() => { clearTimeout(preTimer); clearTimeout(settleTimer); document.removeEventListener('pointerdown', onDoc, true); document.removeEventListener('keydown', onKey, true); document.removeEventListener('transitionend', onMoved, true); window.removeEventListener('resize', settle); });
+onBeforeUnmount(() => { clearTimeout(preTimer); clearTimeout(settleTimer); clearInterval(watchTimer); document.removeEventListener('pointerdown', onDoc, true); document.removeEventListener('keydown', onKey, true); document.removeEventListener('transitionend', onMoved, true); window.removeEventListener('resize', settle); });
 defineExpose({ show, close, place });
 </script>
 
