@@ -8,6 +8,8 @@ A video player for TVBox, CatVod and drpy sources
 
 Windows · macOS · Linux · Android · iPhone
 
+[![Release](https://img.shields.io/github/v/release/JiuZhoShuKou/Ephemera)](https://github.com/JiuZhoShuKou/Ephemera/releases/latest) [![License](https://img.shields.io/github/license/JiuZhoShuKou/Ephemera)](LICENSE) [![Downloads](https://img.shields.io/github/downloads/JiuZhoShuKou/Ephemera/total)](https://github.com/JiuZhoShuKou/Ephemera/releases)
+
 [简体中文](README.md) ｜ **English**
 
 </div>
@@ -25,6 +27,24 @@ The app interface is in Simplified Chinese.
 | Linux | x64 | `linux-x86_64.AppImage` |
 | Android | 8.0 or later, 64-bit; WebView 107 or later | `android-arm64.apk` |
 | iPhone, iPad | iOS 16.4 or later | `ios.ipa`, signed by the user before installation |
+
+## Installation
+
+| System | Steps |
+| --- | --- |
+| Windows | Run the installer. If SmartScreen appears, choose "More info → Run anyway" |
+| macOS | Unzip and open. If blocked, choose "Open Anyway" in System Settings → Privacy & Security |
+| Linux | Run after `chmod +x Ephemera-*.AppImage` |
+| Android | Allow your browser or file manager to install apps. If the WebView version is too old, update "Android System WebView" |
+| iPhone, iPad | The package is unsigned. Sign and install it with your own Apple ID using AltStore, SideStore or Sideloadly; free accounts must re-sign every 7 days |
+
+## Getting started
+
+1. Read and accept the usage notice on first launch.
+2. Open 源管理 → 添加源 (Sources → Add source) and paste a config link, drop a file or choose a folder.
+3. The library is built automatically; live lists appear under 直播 (Live).
+
+Without sources, the home page shows the Museum and charts for browsing only.
 
 ## Library
 
@@ -152,6 +172,33 @@ Available hash and encryption algorithms depend on the runtime.
 | Full screen | Rotates to match the video | Same |
 | Downloads | Download/浮生缀影录 | 浮生缀影录 in the Files app |
 | Background | Downloads, casting and local network access keep running | Must stay in the foreground |
+
+## Data and privacy
+
+| Item | Details |
+| --- | --- |
+| Location | Portable layout: the `data` folder next to the program. Installed: the system user-data directory. Android, iPhone: the app's own storage |
+| Contents | Settings, sources, library, history, favorites and poster cache, all local files |
+| Network | Only the sources you add, parser and danmaku endpoints, and the chart and metadata providers (Douban, 360 Video, Quark, Baidu) |
+| Telemetry | None. No analytics, reporting or accounts |
+| Backup | Local export file or WebDAV, configured by the user |
+
+## Technical overview
+
+| Part | Implementation |
+| --- | --- |
+| Desktop | Electron 45, Vue 3, Vite 8 |
+| Playback | hls.js, mpegts.js, system decoders |
+| JavaScript sources | QuickJS (WebAssembly) in a separate thread; a built-in script sandbox on iPhone |
+| Python sources | Python 3.12 bundled on Windows, macOS and Android; 3.13 on iPhone |
+| Android | System WebView plus Node.js 18 running the same core |
+| iPhone, iPad | WKWebView plus Node.js 18 running the same core |
+
+Platform differences are described in [Architecture](docs/ARCHITECTURE.md) (Chinese).
+
+## Feedback
+
+Report problems and suggestions in [Issues](https://github.com/JiuZhoShuKou/Ephemera/issues) with your system version, app version and steps to reproduce.
 
 ## Run from source
 

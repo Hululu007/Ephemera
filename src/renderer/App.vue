@@ -92,7 +92,7 @@
       <div v-if="dragging" class="scrim dropzone"><div class="sheet-body glass strong drop-card"><Icon name="download" /><b>松开，添加到源管理</b><span class="muted">文件或整个文件夹都可以：配置、JS / Python 爬虫、drpy 规则、直播列表</span></div></div>
     </Transition>
 
-    <Sheet :open="state.ready && !isWeb && !state.settings.disclaimerAgreed" title="使用须知" :width="560" @close="() => {}">
+    <Sheet :open="state.ready && !isWeb && !state.settings.disclaimerAgreed" title="使用须知" :width="560" quick @close="() => {}">
       <div class="md muted">
         <p>这是一个开源的本地播放器，本身不提供、不存储任何影视内容。</p>
         <p style="margin-top:8px">所有站点、解析和直播数据都来自你自己导入的配置，它们的合法性、准确性由数据提供方负责。请只导入你有权使用的内容，并遵守所在地区的法律法规。</p>

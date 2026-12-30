@@ -8,6 +8,8 @@
 
 Windows · macOS · Linux · Android · iPhone
 
+[![Release](https://img.shields.io/github/v/release/JiuZhoShuKou/Ephemera)](https://github.com/JiuZhoShuKou/Ephemera/releases/latest) [![License](https://img.shields.io/github/license/JiuZhoShuKou/Ephemera)](LICENSE) [![Downloads](https://img.shields.io/github/downloads/JiuZhoShuKou/Ephemera/total)](https://github.com/JiuZhoShuKou/Ephemera/releases)
+
 **简体中文** ｜ [English](README.en.md)
 
 </div>
@@ -23,6 +25,24 @@ Windows · macOS · Linux · Android · iPhone
 | Linux | x64 | `linux-x86_64.AppImage` |
 | Android | 8.0 及以上，64 位；WebView 107 及以上 | `android-arm64.apk` |
 | iPhone、iPad | iOS 16.4 及以上 | `ios.ipa`，需自行签名安装 |
+
+## 安装
+
+| 系统 | 步骤 |
+| --- | --- |
+| Windows | 运行安装程序；SmartScreen 提示时选择「更多信息 → 仍要运行」 |
+| macOS | 解压后打开；被拦截时在「系统设置 → 隐私与安全性」中选择「仍要打开」 |
+| Linux | `chmod +x Ephemera-*.AppImage` 后运行 |
+| Android | 允许浏览器或文件管理器安装应用；提示 WebView 版本过低时，更新「Android System WebView」 |
+| iPhone、iPad | 安装包未签名，使用 AltStore、SideStore 或 Sideloadly 以自己的 Apple ID 签名安装；免费账号每 7 天需重新签名 |
+
+## 开始使用
+
+1. 首次启动阅读并同意使用须知。
+2. 进入「源管理 → 添加源」，粘贴配置链接、拖入文件或选择文件夹。
+3. 添加完成后，片库自动整理；直播列表出现在「直播」。
+
+未添加源时，首页显示剧集博物馆与榜单，可浏览，不能播放。
 
 ## 片库
 
@@ -150,6 +170,33 @@ Windows · macOS · Linux · Android · iPhone
 | 全屏 | 随视频方向旋转 | 同左 |
 | 下载位置 | 下载/浮生缀影录 | 「文件」中的「浮生缀影录」 |
 | 后台 | 下载、投屏、局域网联动持续运行 | 需保持在前台 |
+
+## 数据与隐私
+
+| 项目 | 说明 |
+| --- | --- |
+| 存储位置 | 免安装方式运行时保存在程序旁的 `data` 文件夹；安装版保存在系统用户数据目录；Android、iPhone 保存在应用自身的存储空间 |
+| 内容 | 设置、源、片库、历史、收藏、海报缓存，均为本地文件 |
+| 联网 | 仅访问已添加的源、解析与弹幕接口，以及榜单和剧集资料的来源（豆瓣、360 影视、夸克、百度） |
+| 统计 | 不含统计、上报与账号系统 |
+| 备份 | 本地导出文件或 WebDAV，由用户自行配置 |
+
+## 技术构成
+
+| 部分 | 实现 |
+| --- | --- |
+| 桌面端 | Electron 45、Vue 3、Vite 8 |
+| 播放 | hls.js、mpegts.js、系统解码 |
+| JavaScript 源 | QuickJS（WebAssembly），在独立线程中运行；iPhone 上使用内置的脚本沙箱 |
+| Python 源 | Windows、macOS、Android 自带 Python 3.12，iPhone 为 3.13 |
+| Android | 系统 WebView 加 Node.js 18，运行同一套主程序 |
+| iPhone、iPad | WKWebView 加 Node.js 18，运行同一套主程序 |
+
+各系统的差异见[实现说明](docs/ARCHITECTURE.md)。
+
+## 反馈
+
+问题与建议提交到 [Issues](https://github.com/JiuZhoShuKou/Ephemera/issues)，请附系统版本、软件版本和复现步骤。
 
 ## 从源码运行
 
