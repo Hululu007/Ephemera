@@ -34,11 +34,11 @@
         <span class="pl-time">{{ fmtTime(position) }} <em>/ {{ live ? '直播' : fmtTime(duration) }}</em></span>
         <span class="grow"></span>
         <button v-if="danmakuCount" class="pb tip up" :class="{ off: !dmOn }" :data-tip="dmOn ? '关闭弹幕' : '打开弹幕'" @click="toggleDm"><Icon name="danmaku" /></button>
-        <Pop v-if="qualities && qualities.length > 1" placement="top-end" :width="150" @open="menu = true" @close="menu = false">
+        <Pop v-if="qualities && qualities.length > 1" placement="top-end" :width="150" quick @open="menu = true" @close="menu = false">
           <button class="pb txt">{{ qualities[quality] ? qualities[quality].name : '清晰度' }}</button>
           <template #content><div v-for="(q, i) in qualities" :key="i" class="item" :class="{ on: i === quality }" data-close @click="$emit('quality', i)">{{ q.name }}</div></template>
         </Pop>
-        <Pop placement="top-end" :width="120" @open="menu = true" @close="menu = false">
+        <Pop placement="top-end" :width="120" quick @open="menu = true" @close="menu = false">
           <button class="pb txt">{{ rate === 1 ? '倍速' : rate + 'x' }}</button>
           <template #content><div v-for="r in RATES" :key="r" class="item" :class="{ on: r === rate }" data-close @click="setRate(r)">{{ r }}x</div></template>
         </Pop>
@@ -46,7 +46,7 @@
           <button class="pb" @click="toggleMute"><Icon :name="muted || volume === 0 ? 'mute' : 'volume'" /></button>
           <input class="slider" type="range" min="0" max="1" step="0.02" :value="muted ? 0 : volume" :style="{ '--p': (muted ? 0 : volume) * 100 + '%' }" @input="setVolume(+$event.target.value)" />
         </div>
-        <Pop placement="top-end" :width="270" keep @open="menu = true" @close="menu = false">
+        <Pop placement="top-end" :width="270" keep quick @open="menu = true" @close="menu = false">
           <button class="pb tip up" data-tip="播放设置"><Icon name="sliders" /></button>
           <template #content><slot name="settings" /></template>
         </Pop>
@@ -382,6 +382,9 @@ defineExpose({ play, destroy, pause: () => { const v = video.value; if (v) v.pau
 .pl-tip { position: absolute; bottom: 24px; translate: -50% 0; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text); pointer-events: none; }
 .pl-bar { display: flex; align-items: center; gap: 2px; height: 48px; padding: 0 8px; border-radius: 999px; }
 .pb { position: relative; height: 36px; min-width: 36px; padding: 0 9px; border: 0; background: none; border-radius: 999px; display: inline-grid; place-items: center; color: #fff; cursor: pointer; transition: background var(--t-fast), transform var(--t) var(--spring), opacity var(--t-fast); }
+/* 连着点的时候不选中上面的字，也不画焦点框 */
+.pb { user-select: none; -webkit-user-select: none; }
+.pb:focus-visible { outline: none; }
 .pb:hover { background: rgba(255, 255, 255, 0.16); }
 .pb:active { transform: scale(0.88); }
 .pb svg { width: 19px; height: 19px; }

@@ -1,5 +1,5 @@
 <template>
-  <Sheet :open="open" title="投屏" :width="440" @close="$emit('close')">
+  <Sheet :open="open" title="投屏" :width="440" quick @close="$emit('close')">
     <!-- 正在投屏 -->
     <div v-if="active" class="casting">
       <div class="orb"><Icon name="cast" /></div>

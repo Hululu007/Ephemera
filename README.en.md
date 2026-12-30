@@ -109,15 +109,6 @@ All builds except Linux include Python (3.13 on iPhone, 3.12 elsewhere) and comm
 - Keeps the 300 most recent records, with episode and position
 - Favorites show watch progress and can be checked for updates
 
-## Interface
-
-| Item | Details |
-| --- | --- |
-| Material | Glass navigation, overlays and controls, with edge refraction and highlights |
-| Background | Flowing light, colored by the current poster |
-| Motion | Cross-fading pages, stretching sliders, press ripples, pointer-tilted posters |
-| Layout | One interface for all systems and mobile browsers, adapted to narrow screens; no edge refraction on iPhone or in mobile browsers |
-
 ## Settings
 
 | Item | Details |
