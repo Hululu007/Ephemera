@@ -52,7 +52,10 @@ app.whenReady().then(async () => {
     await shot('01-disclaimer');
     await clickText('.sheet-foot .btn', '同意并继续');
     await sleep(600);
-    ok(await waitFor(`!!document.querySelector('.sources')`), '没有源时进入源管理页');
+    ok(await waitFor(`!!document.querySelector('.film .lan-btn') && !document.querySelector('.sources')`), '没有源时首页也是影视页，联动按钮在');
+    await shot('01b-film-empty');
+    await clickText('.tabs .seg-item', '源管理');
+    ok(await waitFor(`!!document.querySelector('.sources')`), '点源管理进去');
     await shot('02-sources-empty');
     await click('.add-btn');
     ok(await waitFor(`!!document.querySelector('.sheet-body .link input')`), '打开「添加源」窗口');

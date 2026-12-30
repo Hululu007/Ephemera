@@ -1,14 +1,6 @@
 <template>
   <div ref="scroller" class="page film" @scroll.passive="onScroll">
-    <!-- 源的清单还没到的时候不说「还没有影视源」：先按平常的样子摆出来，内容到了再填 -->
-    <div v-if="state.ready && !state.lib.sites.length" class="empty" style="padding-top:calc(var(--bar) + 120px)">
-      <div class="orb"><Icon name="film" /></div>
-      <b>还没有影视源</b>
-      <span>添加配置、接口或爬虫脚本之后，片库会自动整理出来</span>
-      <button v-if="!isWeb" class="btn primary lg" style="margin-top:14px" @click="state.view = 'sources'; state.addOpen = true">添加源</button>
-      <span v-else class="faint">源要在电脑上的播放器里添加</span>
-    </div>
-    <template v-else>
+    <template v-if="true">
       <!-- 站点和类型 -->
       <div class="subbar" :class="{ over: heroOn && !pinned, pinned }">
         <Pop :width="330" keep warm quick @open="openSites">
@@ -139,9 +131,16 @@
       <div v-else-if="!list.length && (loading || stats.updating)" class="grid fade-in"><div v-for="i in 14" :key="i"><div class="sk" style="aspect-ratio:2/3"></div><div class="sk" style="height:13px;margin-top:10px;width:70%;border-radius:6px"></div></div></div>
       <div v-else-if="!list.length" class="empty">
         <div class="orb"><Icon name="box" /></div>
-        <b>{{ isHome && !sf.site ? '片库里还没有内容' : '没有符合条件的片子' }}</b>
-        <span style="max-width:520px">{{ isHome && !sf.site ? (stats.failed ? `有 ${stats.failed} 个源没有连上，可以到源管理里检测一下` : '启用的源还没有返回内容') : '换一个类型、地区或年份试试；片库会随着源的更新越来越全' }}</span>
-        <div class="row" style="margin-top:10px"><button v-if="!isHome" class="btn primary" @click="clearFilters">看全部</button><button class="btn" @click="refresh">更新片库</button><button v-if="!isWeb" class="btn" @click="state.view = 'sources'">源管理</button></div>
+        <template v-if="state.ready && !state.lib.sites.length">
+          <b>还没有影视源</b>
+          <span>添加配置、接口或爬虫脚本之后，片库会自动整理出来</span>
+          <div class="row" style="margin-top:10px"><button v-if="!isWeb" class="btn primary" @click="state.view = 'sources'; state.addOpen = true">添加源</button><span v-else class="faint">源要在电脑上的播放器里添加</span></div>
+        </template>
+        <template v-else>
+          <b>{{ isHome && !sf.site ? '片库里还没有内容' : '没有符合条件的片子' }}</b>
+          <span style="max-width:520px">{{ isHome && !sf.site ? (stats.failed ? `有 ${stats.failed} 个源没有连上，可以到源管理里检测一下` : '启用的源还没有返回内容') : '换一个类型、地区或年份试试；片库会随着源的更新越来越全' }}</span>
+          <div class="row" style="margin-top:10px"><button v-if="!isHome" class="btn primary" @click="clearFilters">看全部</button><button class="btn" @click="refresh">更新片库</button><button v-if="!isWeb" class="btn" @click="state.view = 'sources'">源管理</button></div>
+        </template>
       </div>
       <template v-else>
         <div :key="'l' + gridGen" class="grid">

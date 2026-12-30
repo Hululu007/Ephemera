@@ -23,7 +23,9 @@ async function steps({ js, shot, c, ok, sleep, host, os, demo }) {
   ok(await until(() => js(`!!document.querySelector('.sheet-body') && /使用须知/.test(document.body.innerText)`)), '第一次打开：先看使用须知');
   ok(await js('window.__back()') === false, '须知没同意时按返回键：回桌面，不会绕过去');
   await click('.sheet-foot .btn.primary');
-  ok(await js(`document.querySelector('.tabs .on').textContent.includes('源管理')`), '还没有源：停在源管理');
+  ok(await until(() => js(`document.querySelector('.tabs .on').textContent.includes('影视') && !!document.querySelector('.film .lan-btn')`), 5000), '还没有源：首页也是影视页，联动按钮在');
+  await click('.tabs .seg-item', '源管理');
+  await sleep(500);
   await click('.add-btn');
   await fits('添加源');
   if (host) await click('.pick-file');

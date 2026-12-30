@@ -269,7 +269,6 @@ onMounted(async () => {
   if (!state.ready) { try { await refresh(); } catch (e) { toast(errMsg(e), 'error'); } }
   applyTheme();
   state.ready = true;
-  if (!isWeb && !state.lib.sites.length && !state.lib.lives.length) state.view = 'sources';
   if (!isWeb) state.downloads = await call('download.list').catch(() => []);
   offs.push(on('lib:changed', (s) => { state.lib = s; }));
   offs.push(on('download:update', (t) => {
