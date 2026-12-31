@@ -18,6 +18,21 @@ Ephemera reads the TVBox, CatVod and drpy sources you add, merges them into one 
 
 The app interface is in Simplified Chinese.
 
+## Highlights
+
+| Area | Details |
+| --- | --- |
+| Five systems, one program | Windows, macOS, Linux, Android and iPhone run the same core and interface with the same features. The Android and iPhone apps run Node.js and Python on the device; fetching, parsing and library building all happen locally, with no computer or server involved |
+| Source compatibility | TVBox configs (single, multi-repo, encrypted, image-embedded), CatVod configs, 8 interface types, drpy, XBPQ and XYQ rules, JavaScript and Python script sources, plus parser endpoints and live TV lists |
+| Script runtime | JavaScript sources run in a QuickJS sandbox, isolated from the core. Python and common dependencies are bundled on every system except Linux; missing modules are installed automatically, with no setup by the user |
+| Merged library | All enabled sources are merged into one library, deduplicated by title and type, up to 60,000 titles, updated every 30 minutes, with filters for category, region and year |
+| Local metadata library | The Museum holds metadata for TV series, films, variety shows and animation from 1900 to the present. It does not depend on sources; opening an entry looks it up in the sources you have added |
+| Playback | Quality is measured from the stream and sorted; failed playback switches source automatically and keeps the episode and position; parsing, ad removal, danmaku, intro and outro skipping, speed control and picture-in-picture are supported |
+| Multiple devices | DLNA casting to TVs and boxes; local network access lets phones and tablets use the player running on a computer through a browser, sharing the same records |
+| Downloads and backup | m3u8 segments are merged on download, with AES-128 decryption; data can be exported locally or backed up over WebDAV |
+| Privacy | All data stays on the device. No analytics, reporting or accounts |
+| Testing | Automated tests run on every commit; each version is released after launch checks pass on all five systems |
+
 ## Download
 
 [Latest release](https://github.com/JiuZhoShuKou/Ephemera/releases/latest)
