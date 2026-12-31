@@ -209,7 +209,7 @@ Platform differences are described in [Architecture](docs/ARCHITECTURE.md) (Chin
 
 ## Maintenance and contributing
 
-The project is maintained by [JiuZhoShuKou](https://github.com/JiuZhoShuKou), who handles issues, pull request review and releases.
+The project is developed and maintained by [JiuZhoShuKou](https://github.com/JiuZhoShuKou).
 
 - Report problems and suggestions in [Issues](https://github.com/JiuZhoShuKou/Ephemera/issues) with your system version, app version and steps to reproduce
 - If a source is not recognized or does not play, state the source type and the error shown in the app

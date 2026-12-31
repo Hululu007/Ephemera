@@ -207,7 +207,7 @@ Windows · macOS · Linux · Android · iPhone
 
 ## 维护与贡献
 
-本项目由 [JiuZhoShuKou](https://github.com/JiuZhoShuKou) 维护，负责 Issue 处理、Pull Request 审查和版本发布。
+本项目由 [JiuZhoShuKou](https://github.com/JiuZhoShuKou) 开发和维护。
 
 - 问题与建议提交到 [Issues](https://github.com/JiuZhoShuKou/Ephemera/issues)，请附系统版本、软件版本和复现步骤
 - 源无法识别或无法播放时，请说明源的类型和界面上的报错
