@@ -4,15 +4,17 @@
 
 # 浮生缀影录 · Ephemera
 
-影视播放器，兼容 TVBox、CatVod、drpy 源
+跨平台影视播放器，兼容 TVBox、CatVod、drpy 源
 
 Windows · macOS · Linux · Android · iPhone
 
-[![Release](https://img.shields.io/github/v/release/JiuZhoShuKou/Ephemera)](https://github.com/JiuZhoShuKou/Ephemera/releases/latest) [![License](https://img.shields.io/github/license/JiuZhoShuKou/Ephemera)](LICENSE) [![Downloads](https://img.shields.io/github/downloads/JiuZhoShuKou/Ephemera/total)](https://github.com/JiuZhoShuKou/Ephemera/releases)
+[![CI](https://github.com/JiuZhoShuKou/Ephemera/actions/workflows/ci.yml/badge.svg)](https://github.com/JiuZhoShuKou/Ephemera/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/JiuZhoShuKou/Ephemera)](https://github.com/JiuZhoShuKou/Ephemera/releases/latest) [![License](https://img.shields.io/github/license/JiuZhoShuKou/Ephemera)](LICENSE) [![Downloads](https://img.shields.io/github/downloads/JiuZhoShuKou/Ephemera/total)](https://github.com/JiuZhoShuKou/Ephemera/releases)
 
 **简体中文** ｜ [English](README.en.md)
 
 </div>
+
+浮生缀影录读取用户添加的 TVBox、CatVod、drpy 源，把多个源的内容合并成一个片库，提供搜索、播放、直播、投屏和下载。Windows、macOS、Linux、Android、iPhone 运行同一套主程序，功能一致。软件不内置任何内容源，不含统计与账号系统。
 
 ## 下载
 
@@ -194,9 +196,23 @@ Windows · macOS · Linux · Android · iPhone
 
 各系统的差异见[实现说明](docs/ARCHITECTURE.md)。
 
-## 反馈
+## 测试与发布
 
-问题与建议提交到 [Issues](https://github.com/JiuZhoShuKou/Ephemera/issues)，请附系统版本、软件版本和复现步骤。
+| 环节 | 内容 |
+| --- | --- |
+| 提交检查 | 每次推送和 Pull Request 运行单元测试、Python 源测试、主程序接口测试和界面端到端测试 |
+| 构建 | 五个系统的安装包在 GitHub Actions 上构建，Android 安装包由维护者签名 |
+| 启动检查 | Windows、macOS（Apple 芯片、Intel）、Linux 在构建机上实际启动；Android、iPhone 在模拟器上运行检查。全部通过后才生成发布 |
+| 版本 | 每个版本对应一个标签，更新内容写在 [Releases](https://github.com/JiuZhoShuKou/Ephemera/releases) |
+
+## 维护与贡献
+
+本项目由 [JiuZhoShuKou](https://github.com/JiuZhoShuKou) 维护，负责 Issue 处理、Pull Request 审查和版本发布。
+
+- 问题与建议提交到 [Issues](https://github.com/JiuZhoShuKou/Ephemera/issues)，请附系统版本、软件版本和复现步骤
+- 源无法识别或无法播放时，请说明源的类型和界面上的报错
+- Pull Request 提交前请运行 `npm test`，合并前由维护者审查
+- 代码结构和各系统的打包方法见[开发文档](docs/DEVELOPMENT.md)
 
 ## 从源码运行
 

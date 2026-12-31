@@ -4,15 +4,17 @@
 
 # Ephemera · 浮生缀影录
 
-A video player for TVBox, CatVod and drpy sources
+A cross-platform video player for TVBox, CatVod and drpy sources
 
 Windows · macOS · Linux · Android · iPhone
 
-[![Release](https://img.shields.io/github/v/release/JiuZhoShuKou/Ephemera)](https://github.com/JiuZhoShuKou/Ephemera/releases/latest) [![License](https://img.shields.io/github/license/JiuZhoShuKou/Ephemera)](LICENSE) [![Downloads](https://img.shields.io/github/downloads/JiuZhoShuKou/Ephemera/total)](https://github.com/JiuZhoShuKou/Ephemera/releases)
+[![CI](https://github.com/JiuZhoShuKou/Ephemera/actions/workflows/ci.yml/badge.svg)](https://github.com/JiuZhoShuKou/Ephemera/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/JiuZhoShuKou/Ephemera)](https://github.com/JiuZhoShuKou/Ephemera/releases/latest) [![License](https://img.shields.io/github/license/JiuZhoShuKou/Ephemera)](LICENSE) [![Downloads](https://img.shields.io/github/downloads/JiuZhoShuKou/Ephemera/total)](https://github.com/JiuZhoShuKou/Ephemera/releases)
 
 [简体中文](README.md) ｜ **English**
 
 </div>
+
+Ephemera reads the TVBox, CatVod and drpy sources you add, merges them into one library, and provides search, playback, live TV, casting and downloads. Windows, macOS, Linux, Android and iPhone run the same core with the same features. The app ships with no content sources and has no analytics or accounts.
 
 The app interface is in Simplified Chinese.
 
@@ -196,9 +198,23 @@ Available hash and encryption algorithms depend on the runtime.
 
 Platform differences are described in [Architecture](docs/ARCHITECTURE.md) (Chinese).
 
-## Feedback
+## Testing and releases
 
-Report problems and suggestions in [Issues](https://github.com/JiuZhoShuKou/Ephemera/issues) with your system version, app version and steps to reproduce.
+| Stage | Details |
+| --- | --- |
+| Checks on commits | Every push and pull request runs the unit tests, Python source tests, main-process API tests and UI end-to-end tests |
+| Builds | Installers for all five systems are built on GitHub Actions; the Android package is signed by the maintainer |
+| Launch checks | Windows, macOS (Apple silicon, Intel) and Linux builds are launched on the build machines; Android and iPhone builds are checked in emulators. A release is created only after all of them pass |
+| Versions | Each version has a tag; changes are listed in [Releases](https://github.com/JiuZhoShuKou/Ephemera/releases) |
+
+## Maintenance and contributing
+
+The project is maintained by [JiuZhoShuKou](https://github.com/JiuZhoShuKou), who handles issues, pull request review and releases.
+
+- Report problems and suggestions in [Issues](https://github.com/JiuZhoShuKou/Ephemera/issues) with your system version, app version and steps to reproduce
+- If a source is not recognized or does not play, state the source type and the error shown in the app
+- Run `npm test` before opening a pull request; pull requests are reviewed by the maintainer before merging
+- Code structure and packaging for each system are described in [Development](docs/DEVELOPMENT.md) (Chinese)
 
 ## Run from source
 
