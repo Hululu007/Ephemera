@@ -136,6 +136,8 @@ class SpiderWorker {
 
   async proxy(params) {
     this.busy++;
+    this.lastUsed = Date.now();
+    this.hotUntil = Date.now() + 120000; // 正在给播放中转视频：别的源要地方时不收它，收了下一片就得重新启动
     try {
       await this.ready;
       const v = await this.send({ op: 'proxy', params }, 60000);
@@ -152,10 +154,14 @@ class SpiderWorker {
   }
 }
 
+const MOBILE = /^(android|ios)$/.test(process.platform);
+const IDLE = Number(process.env.EPHEMERA_SPIDER_IDLE) || 90000; // 手机上内存紧：脚本源闲这么久就收掉，再用到时重新启动
+
 class SpiderManager {
   constructor(opts) {
     this.opts = opts;
     this.workers = new Map();
+    if (MOBILE) setInterval(() => this.reap(), Math.min(30000, IDLE / 2)).unref();
     fs.mkdirSync(opts.cacheDir, { recursive: true });
     fs.mkdirSync(opts.localDir, { recursive: true });
   }
@@ -177,9 +183,14 @@ class SpiderManager {
     return w;
   }
 
+  reap() {
+    const now = Date.now();
+    for (const [k, w] of [...this.workers]) if (!w.busy && !(w.hotUntil > now) && now - w.lastUsed > IDLE) { this.workers.delete(k); w.terminate(); }
+  }
+
   evict() {
     if (this.workers.size < MAX_WORKERS) return;
-    const idle = [...this.workers.entries()].filter(([, w]) => !w.busy).sort((a, b) => a[1].lastUsed - b[1].lastUsed);
+    const idle = [...this.workers.entries()].filter(([, w]) => !w.busy && !(w.hotUntil > Date.now())).sort((a, b) => a[1].lastUsed - b[1].lastUsed);
     while (this.workers.size >= MAX_WORKERS && idle.length) {
       const [k, w] = idle.shift();
       this.workers.delete(k);
@@ -204,9 +215,10 @@ class SpiderManager {
     return this.get(site).proxy(params);
   }
 
-  reset() {
-    for (const w of this.workers.values()) w.terminate();
-    this.workers.clear();
+  /** keep：这些源还在、也没变的留着 */
+  reset(keep) {
+    const on = new Set((keep || []).filter((s) => s.kind === 'js').map((s) => this.keyOf(s)));
+    for (const [k, w] of [...this.workers]) if (!on.has(k)) { this.workers.delete(k); w.terminate(); }
   }
 }
 

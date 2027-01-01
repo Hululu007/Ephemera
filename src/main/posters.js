@@ -107,7 +107,7 @@ let warmGen = 0;
 async function warm(list) {
   const gen = ++warmGen;
   let n = 0;
-  const run = async () => { while (n < list.length && gen === warmGen) { const [url, headers] = list[n++]; await fg.idle(8000); if (url && gen === warmGen) await get(url, headers).catch(() => {}); } };
+  const run = async () => { while (n < list.length && gen === warmGen) { const [url, headers] = list[n++]; await fg.calm(); await fg.idle(8000); if (url && gen === warmGen) await get(url, headers).catch(() => {}); } };
   await Promise.all([run(), run(), run(), run()]);
 }
 

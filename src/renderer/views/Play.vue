@@ -191,6 +191,8 @@ let wantPos = 0; // 这一回打算从哪儿开始放
 let watchdog = 0;
 let durChecked = false;
 let failing = false;
+let alone = 0; // 开始加载时没有别的可换：记下时间，后面找到了再开始计时
+let hunting = null; // 这一集放不了又没有别的片源可换时记下来，等后面找到的
 const HOPS_MAX = 14;
 const WAIT_MS = 25000; // 这么久还没出画面就当它放不了
 const resume = ref(null);
@@ -318,6 +320,8 @@ function onSourceEvent(ch, d) {
     const i = sources.value.findIndex((x) => x.siteKey === d.source.siteKey && x.vodId === d.source.vodId);
     if (d.source.siteKey + '|' + d.source.vodId === badKey) d.source.bad = true;
     if (i >= 0) sources.value[i] = Object.assign(sources.value[i], d.source); else sources.value.push(d.source);
+    if (hunting && hunting.ep === epIndex.value && otherSource(hunting.ep)) switchSource(hunting.pos);
+    else if (alone && !started && epIndex.value >= 0 && otherSource(epIndex.value)) { arm(playSeq, Math.max(5000, WAIT_MS - (Date.now() - alone)), true); alone = 0; }
     // 等一小会儿，让更清晰的源有机会排上来；指定了站点的等那个站点的源到了再定
     if (!src.siteKey && !picked) { if (props.info.prefer) { if (d.source.siteKey === props.info.prefer) autoPick(); } else if (!pickTimer) pickTimer = setTimeout(autoPick, 650); }
   } else if (ch === 'known') { if (sources.value.length) autoPick(); } else {
@@ -354,6 +358,8 @@ async function playEp(i, startAt = 0, o = {}) {
   const ep = flag && flag.episodes[i];
   if (!ep) return;
   if (!o.auto) hops = 0;
+  hunting = null;
+  alone = 0;
   clearTimeout(watchdog);
   started = false; durChecked = false; wantPos = startAt || 0;
   epIndex.value = i;
@@ -374,6 +380,7 @@ async function playEp(i, startAt = 0, o = {}) {
     // 还有别的解析或者别的片源可换的时候不死等：加载不出来就早点认输，好换下一个
     const backup = !!r.from || (otherSource(i) != null && pinned !== src.siteKey + '|' + src.vodId);
     player.value.play({ src: r.src, kind: r.kind, startAt: Math.max(startAt || 0, state.settings.skipIntro || 0), eager: backup });
+    alone = backup ? 0 : Date.now();
     if (backup) arm(seq, WAIT_MS, true);
     save(startAt || 0, 0, true);
     loadDanmaku(flag.flag, ep.url, seq);
@@ -432,7 +439,8 @@ function switchSource(pos) {
   if (pinned && pinned === src.siteKey + '|' + src.vodId) return false; // 这个源是人特意点回来的，放不了就如实说，不换走
   const i = epIndex.value;
   const next = otherSource(i);
-  if (!next) return false;
+  if (!next) { if (srcBusy.value) hunting = { ep: i, pos }; return false; } // 眼下没得换，但还在找：找到了马上接着放
+  hunting = null;
   const me = sources.value.find(sameSrc);
   if (me) { me.bad = true; me.why = '放不了'; }
   hops++;

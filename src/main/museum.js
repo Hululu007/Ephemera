@@ -705,6 +705,7 @@ async function tick() {
   const now = Date.now();
   if (now < pauseUntil) return schedule(Math.min(pauseUntil - now + 50, 60000));
   if (fg.busy()) return schedule(1500); // 人正点开一部片子：先让路
+  if (fg.playing()) return schedule(15000); // 手机上在放片子：放完再说
   const job = pick();
   if (!job) return schedule(30 * 60000);
   const build = building();

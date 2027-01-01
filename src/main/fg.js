@@ -45,4 +45,29 @@ function idle(max = MAX) {
   });
 }
 
-module.exports = { run, idle, busy, enter, leave };
+// 手机上正在放片子：处理器要留给播放，后台的活整个停下，放完（或暂停）再接着干。
+// 分两档：1 正在加载（更新片库这类停下；找片源不停，这一个放不了还要靠它换），2 已经放起来了（找片源、搜索也停下）。
+// 界面每隔一会儿报一次；超过 HOLD 没再报（界面没了）就当作不放了
+const HOLD = 90000;
+let level = 0;
+let playUntil = 0;
+const resting = new Set();
+const playing = (min = 1) => level >= min && Date.now() < playUntil;
+function play(on) {
+  level = Number(on) || 0;
+  playUntil = level ? Date.now() + HOLD : 0;
+  for (const w of [...resting]) w();
+}
+/** 在放片子就一直等到不放了；没在放马上过。min：从哪一档起要等 */
+async function calm(min = 1) {
+  while (playing(min)) {
+    await new Promise((resolve) => {
+      const done = () => { clearTimeout(t); resting.delete(done); resolve(); };
+      const t = setTimeout(done, Math.max(20, playUntil - Date.now() + 20));
+      if (t.unref) t.unref();
+      resting.add(done);
+    });
+  }
+}
+
+module.exports = { run, idle, busy, enter, leave, play, playing, calm };

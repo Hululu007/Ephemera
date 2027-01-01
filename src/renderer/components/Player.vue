@@ -65,7 +65,7 @@ import Hls from 'hls.js';
 import Icon from './Icon.vue';
 import Pop from './Pop.vue';
 import { Danmaku } from '../lib/danmaku.js';
-import { fmtTime, toast, state, setSetting, isWeb, onBack } from '../lib/store.js';
+import { fmtTime, toast, state, setSetting, isWeb, isMobile, call, onBack } from '../lib/store.js';
 
 const props = defineProps({ title: String, hasNext: Boolean, qualities: Array, quality: { type: Number, default: 0 }, live: Boolean });
 const emit = defineEmits(['ended', 'time', 'error', 'playing', 'next', 'quality', 'cast', 'meta']);
@@ -102,6 +102,7 @@ let dm = null;
 let idleTimer = 0;
 let bubbleTimer = 0;
 let mediaRecover = 0;
+let recoverAt = 0;
 let netRetry = 0;
 let startAt = 0;
 let clickTimer = 0;
@@ -131,8 +132,27 @@ function say(text) {
   bubbleTimer = setTimeout(() => { bubble.value = ''; }, 900);
 }
 
+// 手机上：告诉主程序在放片子，后台更新先停下，不和播放抢处理器
+// 0 没在放，1 正在加载，2 放起来了
+let active = 0;
+let sent = 0;
+let beat = 0;
+function tell(level) {
+  if (!isMobile) return;
+  active = level;
+  setTimeout(() => { // 换一集是先停再放，紧挨着的两下只报最后的样子
+    if (sent === active) return;
+    sent = active;
+    const report = () => call('play.active', sent).catch(() => {});
+    clearInterval(beat);
+    if (sent) beat = setInterval(report, 20000);
+    report();
+  }, 0);
+}
+
 function destroy() {
   playSeq++;
+  tell(0);
   if (hls) { try { hls.destroy(); } catch { /* 忽略 */ } hls = null; }
   if (flv) { try { flv.pause(); flv.unload(); flv.detachMediaElement(); flv.destroy(); } catch { /* 忽略 */ } flv = null; }
   const v = video.value;
@@ -146,7 +166,7 @@ function destroy() {
 }
 
 function setStatus(msg, o = {}) { status.value = msg; busy.value = !!o.busy; isError.value = !!o.error; }
-function fail(msg) { setStatus(msg, { error: true }); emit('error', msg); }
+function fail(msg) { tell(0); setStatus(msg, { error: true }); emit('error', msg); }
 
 // eager：还有别的地址可换的时候用。开头就加载不出来的少试几次、早点报错，好让外面换下一个
 // FLV 用的那套解码（mpegts.js）平时用不上，个头又不小：碰到 FLV 才去装，播放页和别的格式打开得更快
@@ -165,6 +185,7 @@ async function playFlv(seq, src, live) {
 
 function play({ src, kind, startAt: s = 0, live = false, eager = false }) {
   destroy();
+  tell(1);
   const seq = playSeq;
   mediaRecover = 0;
   netRetry = 0;
@@ -178,12 +199,14 @@ function play({ src, kind, startAt: s = 0, live = false, eager = false }) {
     hls = new Hls({ enableWorker: true, maxBufferLength: 60, maxMaxBufferLength: 180, backBufferLength: 60, manifestLoadingTimeOut: eager ? 12000 : 20000, levelLoadingTimeOut: eager ? 12000 : 20000, fragLoadingTimeOut: eager ? 20000 : 30000, manifestLoadingMaxRetry: eager ? 1 : 2, levelLoadingMaxRetry: eager ? 1 : 3, fragLoadingMaxRetry: eager ? 2 : 4, startPosition: startAt > 0 ? startAt : -1 });
     hls.on(Hls.Events.ERROR, (_e, data) => {
       if (!data.fatal) return;
-      if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRecover < 2) { mediaRecover++; hls.recoverMediaError(); return; }
+      if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRecover < 2) { mediaRecover++; recoverAt = Date.now(); hls.recoverMediaError(); return; }
       if (data.type === Hls.ErrorTypes.NETWORK_ERROR && netRetry < 2 && data.details !== 'manifestLoadError' && !(eager && !ready.value)) { netRetry++; hls.startLoad(); return; }
       fail('播放失败：' + data.details + (data.response && data.response.code ? `（HTTP ${data.response.code}）` : ''));
     });
     hls.loadSource(src);
     hls.attachMedia(v);
+    // 又能取到数据了：之前的断线不再算数，不然长片里网络抖上几次就被当成放不了
+    hls.on(Hls.Events.FRAG_BUFFERED, () => { netRetry = 0; if (mediaRecover && Date.now() - recoverAt > 60000) mediaRecover = 0; });
     hls.on(Hls.Events.MANIFEST_PARSED, () => v.play().catch(() => {}));
     // 片长从播放列表里就能算出来，不必等浏览器报
     hls.on(Hls.Events.LEVEL_LOADED, (_e, data) => { const d = data && data.details; if (d && !d.live && d.totalduration > 0 && !duration.value) duration.value = d.totalduration; });
@@ -230,8 +253,8 @@ function onProgress() {
   if (!v.buffered.length || !duration.value) return;
   for (let i = v.buffered.length - 1; i >= 0; i--) if (v.buffered.start(i) <= v.currentTime + 1) { bufPct.value = (v.buffered.end(i) / duration.value) * 100; break; }
 }
-function onPlaying() { buffering.value = false; playing.value = true; if (status.value && !isError.value) setStatus(''); if (dm) dm.resume(); wake(); emit('playing'); }
-function onPause() { playing.value = false; if (dm) dm.pause(); }
+function onPlaying() { tell(2); buffering.value = false; playing.value = true; if (status.value && !isError.value) setStatus(''); if (dm) dm.resume(); wake(); emit('playing'); }
+function onPause() { tell(0); playing.value = false; if (dm) dm.pause(); }
 function onVolume() { volume.value = video.value.volume; muted.value = video.value.muted; }
 function onVideoError() {
   const v = video.value;

@@ -149,15 +149,18 @@ function rewrite(text, baseUrl, mk, opts = {}) {
     if (opts.ads && opts.ads.length) cleaned = cleanByRules(cleaned, opts.ads);
     if (opts.smart) cleaned = smartClean(cleaned);
   }
+  let dur = 0;
   return cleaned.split('\n').map((line) => {
     const t = line.trim();
     if (!t) return line;
     if (t.startsWith('#')) {
+      if (opts.durs && t.startsWith('#EXTINF:')) dur = parseFloat(t.slice(8)) || 0;
       if (/^#EXT-X-(KEY|SESSION-KEY|MAP)/.test(t)) return line.replace(/URI="([^"]+)"/g, (_, u) => (/^(data|skd):/.test(u) ? `URI="${u}"` : `URI="${mk('raw', u)}"`));
       if (/^#EXT-X-(MEDIA|I-FRAME-STREAM-INF)/.test(t)) return line.replace(/URI="([^"]+)"/g, (_, u) => `URI="${mk('m3u8', u)}"`);
       return line;
     }
     if (master) return mk('m3u8', t);
+    if (opts.durs && !/\.m3u8(\?|$)/i.test(t)) { opts.durs.push(dur); dur = 0; }
     return mk(/\.m3u8(\?|$)/i.test(t) ? 'm3u8' : 'seg', t);
   }).join('\n');
 }

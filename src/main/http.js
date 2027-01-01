@@ -51,6 +51,9 @@ function setDoh(url) {
   dohCache.clear();
 }
 
+// 一个域名有好几个地址时，系统自带的做法是每个只等 250 毫秒就换下一个：离得远的服务器本来连得上也会被放弃
+if (net.setDefaultAutoSelectFamilyAttemptTimeout) net.setDefaultAutoSelectFamilyAttemptTimeout(800);
+
 const httpAgent = new http.Agent({ keepAlive: true, maxSockets: 32, lookup });
 const httpsAgent = new https.Agent({ keepAlive: true, maxSockets: 32, rejectUnauthorized: false, lookup });
 
@@ -222,7 +225,12 @@ async function rawRequest(urlStr, opts, again = 0) {
       servername: u.hostname,
     }, (res) => { got = true; resolve({ res, url: u.href }); });
     const timeout = opts.timeout || 15000;
-    req.setTimeout(timeout, () => req.destroy(new Error('请求超时')));
+    const idle = () => {
+      // 收的那一方自己停下了（视频暂停着）：不是对面没动静，重新计时，不断开
+      if (got && opts.hold && opts.hold()) req.setTimeout(timeout, idle);
+      else req.destroy(new Error('请求超时'));
+    };
+    req.setTimeout(timeout, idle);
     req.on('error', (e) => {
       // 沿用的旧连接恰好被服务器关掉了：换一条连接再发，不算失败。已经开始收回应的不重发
       if (!got && req.reusedSocket && /^(ECONNRESET|EPIPE)$/.test(e.code) && again < 5 && !(opts.signal && opts.signal.aborted)) resolve(rawRequest(urlStr, opts, again + 1));

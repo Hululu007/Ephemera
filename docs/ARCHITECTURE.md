@@ -23,6 +23,8 @@
 | `cast.js` | DLNA 投屏 |
 | `lan.js` | 局域网联动 |
 | `posters.js` | 海报缓存 |
+| `ahead.js` | 点播分片预取 |
+| `fg.js` | 前台优先：打开影片、播放时后台任务让路 |
 | `download.js` | 下载 |
 | `sync.js` | WebDAV |
 | `lab.js` | 实验室工具 |

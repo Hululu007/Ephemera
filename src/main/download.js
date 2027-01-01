@@ -14,14 +14,16 @@ const safeName = (n) => String(n || 'video').replace(/[\\/:*?"<>|\r\n]+/g, '_').
 const view = (t) => ({ id: t.id, name: t.name, file: t.file, state: t.state, progress: t.progress, done: t.done, total: t.total, bytes: t.bytes, error: t.error });
 const push = (t) => notify(view(t));
 
-async function fetchBuf(url, headers, signal) {
+async function fetchBuf(url, headers, signal, tries = 3) {
   for (let i = 0; ; i++) {
     try {
       const r = await http.request(url, { headers, timeout: 30000, signal, maxSize: 256 * 1024 * 1024 });
       if (r.code >= 400) throw new Error('HTTP ' + r.code);
+      if (headers && headers.Range && r.code === 200) { const m = /bytes=(\d+)-(\d+)/.exec(headers.Range); return r.body.subarray(+m[1], +m[2] + 1); } // 服务器不认范围，给了整个文件
       return r.body;
     } catch (e) {
-      if (i >= 2 || (signal && signal.aborted)) throw e;
+      if (i >= tries - 1 || (signal && signal.aborted) || (i >= 2 && /^HTTP 4(01|03|04|10)/.test(e.message))) throw e;
+      if (tries > 3) await new Promise((r) => setTimeout(r, Math.min(8000, 500 * 2 ** i))); // 网络断一下不至于整部重下
     }
   }
 }
@@ -42,6 +44,8 @@ async function parseM3u8(url, headers, signal) {
   }
   const segs = [];
   let key = null;
+  let part = null;
+  let tail = { url: '', end: 0 };
   let seqNo = parseInt((/#EXT-X-MEDIA-SEQUENCE:(\d+)/.exec(text) || [])[1] || '0', 10);
   for (const line of lines) {
     if (line.startsWith('#EXT-X-KEY')) {
@@ -50,9 +54,16 @@ async function parseM3u8(url, headers, signal) {
       else if (method === 'AES-128') key = { uri: new URL((/URI="([^"]+)"/.exec(line) || [])[1], url).href, iv: (/IV=0x([0-9a-fA-F]+)/.exec(line) || [])[1] };
       else throw new Error('不支持的加密方式：' + method);
     } else if (line.startsWith('#EXT-X-MAP')) {
-      segs.push({ url: new URL((/URI="([^"]+)"/.exec(line) || [])[1], url).href, key: null, sn: -1 });
+      const m = /BYTERANGE="(\d+)(?:@(\d+))?"/.exec(line);
+      segs.push({ url: new URL((/URI="([^"]+)"/.exec(line) || [])[1], url).href, key: null, sn: -1, range: m ? `bytes=${+(m[2] || 0)}-${+(m[2] || 0) + +m[1] - 1}` : '' });
+    } else if (line.startsWith('#EXT-X-BYTERANGE:')) {
+      part = line.slice(17).split('@').map(Number);
     } else if (line && !line.startsWith('#')) {
-      segs.push({ url: new URL(line.trim(), url).href, key, sn: seqNo++ });
+      // 所有分片在同一个文件里、各占一段的写法：只取自己那一段
+      const href = new URL(line.trim(), url).href;
+      let range = '';
+      if (part) { const from = part.length > 1 ? part[1] : tail.url === href ? tail.end : 0; range = `bytes=${from}-${from + part[0] - 1}`; tail = { url: href, end: from + part[0] }; part = null; }
+      segs.push({ url: href, key, sn: seqNo++, range });
     }
   }
   if (!segs.length) throw new Error('播放列表中没有分片');
@@ -75,7 +86,7 @@ async function runM3u8(t) {
       const i = next++;
       while (i - written > 24 && !t.ac.signal.aborted) await new Promise((r) => setTimeout(r, 50));
       const s = segs[i];
-      let buf = await fetchBuf(s.url, t.headers, t.ac.signal);
+      let buf = await fetchBuf(s.url, s.range ? Object.assign({}, t.headers, { Range: s.range }) : t.headers, t.ac.signal, 7);
       if (s.key) {
         if (!keys.has(s.key.uri)) keys.set(s.key.uri, await fetchBuf(s.key.uri, t.headers, t.ac.signal));
         const iv = s.key.iv ? Buffer.from(s.key.iv.padStart(32, '0'), 'hex') : (() => { const b = Buffer.alloc(16); b.writeUInt32BE(s.sn, 12); return b; })();

@@ -68,7 +68,7 @@ Without sources, the home page shows the Museum and charts for browsing only.
 | Item | Details |
 | --- | --- |
 | Aggregation | Merges all enabled sources and removes duplicates by title and type; up to 60,000 titles |
-| Updates | At launch, then every 30 minutes; failed sources are retried at increasing intervals, up to 6 hours |
+| Updates | At launch, then every 30 minutes; on phones, script sources update every 6 hours and updates pause during playback; failed sources are retried at increasing intervals, up to 6 hours |
 | Categories | TV series, films, variety shows, animation |
 | Regions | Mainland China, Japan, South Korea, Hong Kong/Macao/Taiwan, Europe and America, other |
 | Years | Individual years from 2010, decades before that, or any year entered manually |
@@ -100,6 +100,7 @@ A local film and TV database that works without any source. Opening a title look
 | Formats | HLS, FLV, MPEG-TS, MP4 |
 | Resolution | Measured from the stream, or inferred from source labels; 4K, 2K, 1080P, 720P, 480P, SD, sorted by quality |
 | Source switching | Automatic on failure, keeping episode and position |
+| Segment prefetch | For on-demand HLS, the next 1–2 segments are fetched in parallel when a single connection is too slow |
 | Speed | 0.5×, 0.75×, 1×, 1.25×, 1.5×, 2×, 3× |
 | Continuous play | Plays and preloads the next episode; loop supported |
 | Intro and outro | Skip by seconds, or set from the current position |

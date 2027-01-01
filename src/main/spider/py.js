@@ -9,6 +9,7 @@ const readline = require('readline');
 const log = require('../log');
 
 const MAX = 4;
+const IDLE = Number(process.env.EPHEMERA_SPIDER_IDLE) || 90000; // 手机上闲这么久就收掉
 
 /** 程序自带的 Python（打包时放进 resources/pyrt）：Windows x64、Mac（Apple 芯片和 Intel 各一份） */
 function bundledPython(resDir, platform = process.platform, arch = process.arch) {
@@ -129,11 +130,17 @@ class PyManager {
   constructor(opts) {
     this.opts = opts;
     this.procs = new Map();
+    if (/^(android|ios)$/.test(process.platform)) setInterval(() => this.reap(), Math.min(30000, IDLE / 2)).unref();
     this._py = undefined;
     opts.python = () => {
       if (this._py === undefined) this._py = detectPython(opts.getPythonPath(), opts.resDir);
       return this._py;
     };
+  }
+
+  reap() {
+    const now = Date.now();
+    for (const [k, p] of [...this.procs]) if (p.dead || (!p.pending.size && !(p.hotUntil > now) && now - p.lastUsed > IDLE)) { this.procs.delete(k); p.kill(); }
   }
 
   resetPython() { this._py = undefined; }
@@ -143,8 +150,10 @@ class PyManager {
     let p = this.procs.get(k);
     if (p && !p.dead) return p;
     if (this.procs.size >= MAX) {
-      const old = [...this.procs.entries()].sort((a, b) => a[1].lastUsed - b[1].lastUsed)[0];
-      if (old) { old[1].kill(); this.procs.delete(old[0]); }
+      // 只关闲着的：正在干活的、刚给播放中转过视频的不动（都在忙就先多开一个，下回再收）
+      const now = Date.now();
+      const idle = [...this.procs.entries()].filter(([, x]) => x.dead || (!x.pending.size && !(x.hotUntil > now))).sort((a, b) => a[1].lastUsed - b[1].lastUsed);
+      while (this.procs.size >= MAX && idle.length) { const [key, old] = idle.shift(); old.kill(); this.procs.delete(key); }
     }
     p = new PyProc(site, this.opts);
     this.procs.set(k, p);
@@ -198,6 +207,7 @@ class PyManager {
   }
 
   async proxy(site, params) {
+    this.get(site).hotUntil = Date.now() + 120000;
     const v = await this.run(site, 'proxy', [params], 60000);
     return { code: v.code, mime: v.mime, body: Buffer.from(v.body || '', 'base64'), headers: v.headers || {} };
   }
@@ -210,9 +220,10 @@ class PyManager {
 
   bundled() { const py = this.opts.python(); return !!(py && py.bundled); }
 
-  reset() {
-    for (const p of this.procs.values()) p.kill();
-    this.procs.clear();
+  /** keep：这些源还在、也没变的留着 */
+  reset(keep) {
+    const on = new Map((keep || []).filter((s) => s.kind === 'py').map((s) => [s.key + '|' + s.api, s.ext]));
+    for (const [k, p] of [...this.procs]) if (!on.has(k) || on.get(k) !== p.site.ext) { this.procs.delete(k); p.kill(); }
   }
 }
 

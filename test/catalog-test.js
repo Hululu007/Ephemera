@@ -17,7 +17,8 @@ const alive = setInterval(() => {}, 1000);
   let sites = ['a', 'b', 'c'].map((k) => ({ key: k, name: k, supported: true, kind: 'cms' }));
   const settings = { contentFilter: true };
   let stamp = 0;
-  catalog.init({ file, api: {}, send: () => {}, sites: () => sites, allKeys: () => sites.map((x) => x.key), settings: () => settings, isAdult: (n) => /伦理/.test(n || ''), genresFor: () => (stamp ? '悬疑' : null), genreStamp: () => stamp });
+  const api = {};
+  catalog.init({ file, api, send: () => {}, sites: () => sites, allKeys: () => sites.map((x) => x.key), settings: () => settings, isAdult: (n) => /伦理/.test(n || ''), genresFor: () => (stamp ? '悬疑' : null), genreStamp: () => stamp });
   // 自己记一份放进去的东西，拿它当标准答案
   const mine = [];
   const add = (site, i, o = {}) => {
@@ -68,6 +69,21 @@ const alive = setInterval(() => {}, 1000);
   ok(got({ genre: '悬疑' }).total === 0, '按题材筛：源没给题材、资料库里也借不到，没有结果');
   stamp = 1;
   ok(got({ genre: '悬疑' }).total === 301, '资料库里有了：同一个条件再查，借到题材的都出来了');
+
+  console.log('# 手机上放着片子的时候');
+  const fg = require('../src/main/fg');
+  const asked = [];
+  const keepApi = Object.assign({}, api);
+  api.detailContent = async (s1, id) => { asked.push(s1.key); return { vod_id: id, vod_name: '片子0001', flags: [{ flag: 'x', episodes: [{ name: '1', url: 'x' }] }] }; };
+  api.searchContent = async (s1) => { asked.push(s1.key); return { list: [] }; };
+  fg.play(2);
+  const finding = catalog.sources({ token: 'hold', name: '片子0001', refs: [{ siteKey: 'a', vodId: '1' }] });
+  await new Promise((r) => setTimeout(r, 300));
+  ok(!asked.length, '找片源停着，不和播放抢');
+  fg.play(0);
+  await finding;
+  ok(asked.length > 0, '不放了：接着找完');
+  Object.assign(api, keepApi);
 
   console.log('# 平时存盘：分批写');
   await catalog.saveSoon();

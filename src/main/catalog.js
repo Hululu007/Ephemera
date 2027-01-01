@@ -13,6 +13,9 @@ const AREAS = [{ id: 'cn', name: '中国大陆' }, { id: 'jp', name: '日本' },
 const TYPE_NAME = Object.fromEntries(TYPES.map((t) => [t.id, t.name]));
 const MAX_ITEMS = 60000;
 const REFRESH_EVERY = 30 * 60000;
+const MOBILE = /^(android|ios)$/.test(process.platform);
+const HEAVY_EVERY = 6 * 3600000; // 手机上脚本源隔这么久更新一次：一千多个全跑一遍要二十来分钟满负荷，半小时一轮等于一直不停
+const heavy = (s) => s.kind === 'js' || s.kind === 'py';
 const DAY = 86400000;
 
 let deps = null; // { sites(), allKeys(), api, settings(), isAdult(), send(), file }
@@ -145,7 +148,7 @@ function touch() {
   ver++;
   dirty = true;
   if (!saveTimer) saveTimer = setTimeout(() => { saveTimer = null; saveSoon(); }, 45000);
-  if (!changeTimer) changeTimer = setTimeout(notify, 900);
+  if (!changeTimer) changeTimer = setTimeout(notify, MOBILE && items.size > 300 ? 5000 : 900); // 手机上头几屏有了以后，别让首页一秒重取一回
 }
 
 /** 告诉界面片库的状态。changed 表示内容有变化，值得重新取一次；只是开始、结束更新时不带 */
@@ -534,7 +537,9 @@ function run(mode, list, f) {
   const w = { n: 0 };
   running = (async () => {
     notify();
-    await pool(list, 5, async (site) => {
+    const work = async (site) => {
+      if (stopFlag) return;
+      await fg.calm(); // 手机上在放片子：放完再接着抓
       if (stopFlag) return;
       await fg.idle(); // 人正点开一部片子：等这一下忙完再去更新片库
       const st = stateOf(site.key);
@@ -550,7 +555,10 @@ function run(mode, list, f) {
         if (mode === 'refresh' && !st.time) st.tried = Date.now();
         log.warn('片库', `${site.name}: ${e.message}`);
       }
-    });
+    };
+    // 脚本源（JS、Python）一个要花的处理器时间是普通接口的几十倍：手机上同时最多两个，普通接口另走一路，不用排在它们后面
+    if (MOBILE) await Promise.all([pool(list.filter((s) => !heavy(s)), 5, work), pool(list.filter(heavy), 2, work)]);
+    else await pool(list, 5, work);
     return { added: items.size - before, work: w.n };
   })().finally(() => { running = null; dirty = true; if (!saveTimer) saveTimer = setTimeout(() => { saveTimer = null; saveSoon(); }, 45000); notify(); });
   return running;
@@ -567,7 +575,7 @@ function refresh(force) {
     // 连不上的源隔得越来越久才再试（5 分钟、10 分钟、20 分钟……最长 6 小时），不让一堆失效的源拖着后台空转
     if (st.err) return now - (st.et || st.tried || 0) > Math.min(6 * 3600000, 150000 * 2 ** Math.min(st.fails || 1, 8));
     if (!st.time) return now - (st.tried || 0) > 60000;
-    return now - st.time > REFRESH_EVERY - 60000;
+    return now - st.time > (MOBILE && heavy(s) ? HEAVY_EVERY : REFRESH_EVERY) - 60000;
   });
   if (!list.length) return Promise.resolve({ added: 0 });
   return run('refresh', list);
@@ -681,11 +689,14 @@ async function sources(req) {
     const known = [];
     if (e) for (const [k, r] of Object.entries(e.s)) if (live.has(k)) known.push([live.get(k), r.i]);
     for (const r of req.refs || []) if (live.has(r.siteKey)) known.push([live.get(r.siteKey), String(r.vodId)]);
-    await pool(known, 4, ([site, id]) => add(site, id));
+    if (MOBILE) known.sort(([x], [y]) => heavy(x) - heavy(y)); // 手机上先问快的接口，脚本源起得慢，排后面
+    await pool(known, 4, async ([site, id]) => { await fg.calm(2); return add(site, id); });
     deps.send('sources:known', { token: req.token });
     // 眼下连不上的源不去搜（白等一个超时）；它恢复了，下一轮更新片库时会重新算进来
     const rest = [...live.values()].filter((s) => s.searchable && !failing(s.key) && !known.some(([x]) => x.key === s.key));
     const search = async (site) => {
+      if (state.stop) return;
+      await fg.calm(2); // 手机上已经放起来了：剩下的源先不找，停下或放不了的时候接着找
       if (state.stop) return;
       try {
         const r = await withTimeout(deps.api.searchContent(site, req.name, false, 1), (site.timeout || 15) * 1000 + 5000, '搜索超时');
@@ -845,9 +856,17 @@ function clear() {
   changeTimer = changeTimer || setTimeout(notify, 0);
 }
 
+/** 片库几万部的时候读进来要一会儿：让界面先出来，紧跟着就读（见 warm）；在那之前谁要用就当场读 */
+function ensure() { if (!loaded && deps) load(); }
+let warmTimer = null;
+/** 界面已经来要第一样东西了：留一点时间把页面和脚本发出去，然后就读 */
+function warm(ms = 150) { if (loaded) return; clearTimeout(warmTimer); warmTimer = setTimeout(ensure, ms); }
 function init(d) {
   deps = d;
-  load();
+  loaded = false;
+  items.clear(); byName.clear(); byRef.clear(); byStem.clear(); clsMaps.clear();
+  siteState = {};
+  warm(process.env.EPHEMERA_HEADLESS ? 0 : 1000);
   if (tick) clearInterval(tick);
   tick = setInterval(() => refresh(false).catch(() => {}), 5 * 60000);
   if (tick.unref) tick.unref();
@@ -864,7 +883,9 @@ function libraryChanged(delay = 2500) {
   libTimer = setTimeout(async () => { if (running) await running.catch(() => {}); refresh(false).catch(() => {}); }, delay);
 }
 
+const on = (fn) => (...a) => { ensure(); return fn(...a); };
 module.exports = {
-  init, refresh, more, query, fresh, hot, related, suggest, stats, health, failing, sources, stopSources, learn, absorb, isShort, clear, save, saveSoon, libraryChanged,
-  TYPES, AREAS, norm, typeOf, areaOf, areaHint, genreHit, find, locate, sameTitle, loose, stemOf,
+  init, refresh: on(refresh), more: on(more), query: on(query), fresh: on(fresh), hot: on(hot), related: on(related), suggest: on(suggest), stats: on(stats), failing: on(failing), sources: on(sources), learn: on(learn), absorb: on(absorb), isShort: on(isShort), clear: on(clear), find: on(find), locate: on(locate),
+  warm, health, stopSources, save, saveSoon, libraryChanged, // 这几个不用等：还没读进来就是还没有
+  TYPES, AREAS, norm, typeOf, areaOf, areaHint, genreHit, sameTitle, loose, stemOf,
 };

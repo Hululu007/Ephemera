@@ -1,4 +1,6 @@
 'use strict';
+// 查域名和读写文件共用这些名额，默认只有 4 个：几个失效的源卡在查域名上，视频分片、海报就全得排队。要在第一次用到之前设
+process.env.UV_THREADPOOL_SIZE = '32';
 // 手机版（安卓、iPhone）的入口：接好和系统那一侧的连接，把桌面框架换成手机上的实现，然后运行主程序
 const Module = require('module');
 const net = require('net');

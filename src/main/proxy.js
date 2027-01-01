@@ -11,6 +11,7 @@ const http = require('./http');
 const M3U8 = require('./m3u8');
 const log = require('./log');
 const posters = require('./posters');
+const ahead = require('./ahead');
 const { b64e, b64d } = require('./util');
 
 let server = null;
@@ -79,7 +80,28 @@ async function passthrough(req, res, url, headers, opts = {}) {
   if (req.headers.range) h.Range = req.headers.range;
   const ac = new AbortController();
   req.on('close', () => ac.abort());
-  const r = await http.stream(url, { method: req.method === 'HEAD' ? 'HEAD' : 'GET', headers: h, timeout: 30000, signal: ac.signal });
+  const t = opts.ahead && req.method === 'GET' && !req.headers.range ? ahead.take(url, opts.hkey || '') : null;
+  let r = null;
+  if (t && t.piece) { t.plan(); r = await t.piece.open().catch(() => null); } // 提前取好了的；那一回没取成就照常去取
+  const direct = !r;
+  if (r) {
+    const { res: src } = r;
+    res.on('close', () => { if (!res.writableFinished) t.drop(); src.destroy(); });
+  } else {
+    if (t) { t.begin(); t.plan(); }
+    try {
+      // 人暂停了、播放器暂时不收：不算超时，连接留着，接着放的时候不用重新连
+      const go = () => http.stream(url, { method: req.method === 'HEAD' ? 'HEAD' : 'GET', headers: h, timeout: 30000, signal: ac.signal, hold: () => res.writableNeedDrain });
+      r = await go();
+      if (t && r.code >= 400 && t.yield()) { r.res.on('error', () => {}); r.res.destroy(); await new Promise((ok) => setTimeout(ok, 300)); r = await go(); }
+    } catch (e) { if (t) t.end(false); throw e; }
+    if (t) r.res.on('data', (c) => t.count(c.length));
+  }
+  if (t) {
+    // 下一片要等这一片真的给完了再安排
+    res.on('finish', () => t.end(r.code === 200, direct));
+    res.on('close', () => { if (!res.writableFinished) t.end(false, direct); });
+  }
   const out = {};
   for (const k of PASS) if (r.headers[k] !== undefined && k !== 'location') out[k] = r.headers[k];
   if (opts.cache) out['cache-control'] = 'max-age=86400';
@@ -153,8 +175,12 @@ async function handleM3u8(req, res, url, headers, siteKey) {
     if (rule) ads = rule.regex || [];
   }
   const h = encHeaders(headers);
-  const make = (type, u) => `${base()}/${type === 'raw' ? 'stream' : type}?u=${b64e(u)}${h ? '&h=' + h : ''}${type === 'm3u8' && siteKey ? '&k=' + encodeURIComponent(siteKey) : ''}`;
-  const out = M3U8.rewrite(text, r.url, make, { ads, smart: settings.adFilter && settings.smartAdFilter });
+  const segs = [];
+  const make = (type, u) => { if (type === 'seg') segs.push(u); return `${base()}/${type === 'raw' ? 'stream' : type}?u=${b64e(u)}${h ? '&h=' + h : ''}${type === 'm3u8' && siteKey ? '&k=' + encodeURIComponent(siteKey) : ''}`; };
+  const durs = [];
+  const out = M3U8.rewrite(text, r.url, make, { ads, smart: settings.adFilter && settings.smartAdFilter, durs });
+  // 点播的分片按顺序记下来，慢的时候好提前取（ahead.js）；直播、按字节范围切的不算
+  if (/#EXT-X-ENDLIST/.test(text) && !/#EXT-X-BYTERANGE/.test(text) && segs.length === durs.length) ahead.remember(h + '|' + r.url, segs.map((u, i) => ({ url: u, dur: durs[i] })), headers);
   res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl', 'Cache-Control': 'no-cache' });
   res.end(out);
 }
@@ -199,7 +225,7 @@ async function handler(req, res) {
   const path = u.pathname;
   try {
     if (path === '/m3u8') return await handleM3u8(req, res, b64d(q.u), decHeaders(q.h), q.k);
-    if (path === '/seg') return await passthrough(req, res, b64d(q.u), decHeaders(q.h), { strip: true, type: 'video/mp2t' });
+    if (path === '/seg') return await passthrough(req, res, b64d(q.u), decHeaders(q.h), { strip: true, type: 'video/mp2t', ahead: true, hkey: q.h || '' });
     if (path === '/stream') return await passthrough(req, res, b64d(q.u), decHeaders(q.h), {});
     if (path === '/img') return await posters.serve(req, res, b64d(q.u), decHeaders(q.h)); // 海报走本机缓存
     if (path === '/proxy') return await handleSpiderProxy(req, res, q);

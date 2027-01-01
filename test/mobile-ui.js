@@ -86,9 +86,13 @@ async function steps({ js, shot, c, ok, sleep, host, os, demo }) {
   await click('.film .vcard');
   await until(() => js(`!!document.querySelector('.cover-btn')`), 15000);
   await fits('播放页');
+  // 记下界面报给主程序的「在放、不放了」
+  await js(`(() => { if (window.__said) return 1; window.__said = []; const f = window.fetch; window.fetch = function (u, o) { const m = o && /"name":"play\\.active","args":\\[(\\d)\\]/.exec(o.body || ''); if (m) window.__said.push(+m[1]); return f.apply(this, arguments); }; return 1; })()`);
+  const said = (v) => until(() => js(`window.__said.length > 0 && window.__said[window.__said.length - 1] === ${v}`), 5000);
   await click('.cover-btn');
   const playing = () => js(`(() => { const v = document.querySelector('.overlay video'); return !!v && v.videoWidth > 0 && v.currentTime > 0.5; })()`);
   ok(await until(playing, 45000), '点播放：视频放出来了');
+  ok(await said(2), '在放片子：告诉主程序，后台更新先停下');
   await shot('正在播放');
   const seen = (sel) => js(`(() => { const p = document.querySelector(${JSON.stringify(sel)}); if (!p) return false; const r = p.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 40)); return !!e && p.contains(e); })()`);
   const bar = (re) => `[...document.querySelectorAll('.pl-bar .pb')].find((b) => ${re}.test(b.dataset.tip || b.textContent))`;
@@ -123,7 +127,9 @@ async function steps({ js, shot, c, ok, sleep, host, os, demo }) {
   await js('window.__foreground()');
   await js(`document.querySelector('.overlay video').play().catch(() => {}), 1`);
   ok(await until(() => js(`!document.querySelector('.overlay video').paused`), 5000), '回来以后照常能放');
+  ok(await said(2), '接着放：后台更新继续停着');
   await js(`document.querySelector('.overlay video').pause()`);
+  ok(await said(0), '暂停：后台更新接着来');
   if (host) await click('.actions .btn', '外部');
   if (host) ok(await until(() => sent('open.video').length > 0), '外部播放器：交给系统选应用打开 ' + JSON.stringify((sent('open.video')[0] || {}).p || {}).slice(0, 90));
   await click('.actions .btn', '下载');

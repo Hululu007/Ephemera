@@ -2,6 +2,8 @@
 // 浮生缀影录 - 主进程入口
 // 编译缓存：第二次启动起不用重新编译脚本
 try { require('node:module').enableCompileCache(); } catch { /* 老版本没有这个接口 */ }
+// 查域名和读写文件共用这些名额，默认只有 4 个：几个失效的源卡在查域名上，视频分片、海报就全得排队。要在第一次用到之前设
+process.env.UV_THREADPOOL_SIZE = process.env.UV_THREADPOOL_SIZE || '32';
 const { app, BrowserWindow, ipcMain, shell, Menu, dialog, clipboard, session, nativeTheme, globalShortcut, Tray, nativeImage, powerSaveBlocker, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -97,13 +99,14 @@ function siteHealth() {
 }
 let droppedJar = 0; // 这一回整理源库时自动清掉了几个跑不了的源（给界面报一声用）
 
-function rebuild(notify = true) {
+// soft：后台自动更新引起的。没变的脚本源接着跑，正在放的、正在搜的不受影响；人自己改了源才全部重新来
+function rebuild(notify = true, soft = false) {
   // 电脑上跑不了的源（安卓 Jar 等）默认直接清掉，设置里可以关
   droppedJar = store.settings().autoDropJar !== false ? library.dropUnsupported() : 0;
   cfg = library.runtime();
   http.setHostRules(cfg.headers, cfg.hosts);
-  if (jsMgr) jsMgr.reset();
-  if (pyMgr) pyMgr.reset();
+  if (jsMgr) jsMgr.reset(soft ? cfg.sites : null);
+  if (pyMgr) pyMgr.reset(soft ? cfg.sites : null);
   sites.clearCache();
   live.clear();
   playCache.clear();
@@ -180,6 +183,8 @@ async function startSearch(wd, token, opts = {}) {
   let done = 0;
   const total = list.length;
   const run = async (site) => {
+    if (state.stop) return;
+    await fg.calm(2); // 手机上点开一部在放：剩下的先不搜，放完接着搜
     if (state.stop) return;
     try {
       const r = filterAdult(await withTimeout(sites.searchContent(site, wd, false, 1), (site.timeout || s.timeout || 15) * 1000 + 8000, '搜索超时'));
@@ -319,7 +324,7 @@ function labSite({ kind, api, ext }) {
 // ---------------- IPC 接口 ----------------
 const api = {
   // 源库
-  'lib.summary': () => summary(),
+  'lib.summary': () => { catalog.warm(); return summary(); },
   'lib.import': async (url, opts) => {
     const r = await library.importConfig(String(url || '').trim(), opts || {});
     if (r.kind === 'config') { rebuild(); r.summary = summary(); }
@@ -472,6 +477,7 @@ const api = {
   'play.resolve': (doc) => resolvePlay(doc),
   'play.preload': (doc) => { resolvePlay(doc).catch(() => {}); return true; },
   // 解析出来的地址到底放没放出来：放不了的接口不再优先用
+  'play.active': (level) => { fg.play(level); return true; },
   'play.feedback': (doc) => player.feedback(doc || {}),
   'play.playable': (url, headers, siteKey) => player.playable(url, http.normalizeHeaders(headers || {}), siteKey),
   'play.external': (info) => openExternal(info),
