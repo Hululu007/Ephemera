@@ -2,7 +2,7 @@
   <div ref="box" class="pl" :class="{ idle: idle && playing && !menu, fs: isFull, fill }" @pointerdown="onDown" @pointermove="wake" @pointerleave="onLeave" @click="onStageClick" @dblclick="onDouble">
     <video ref="video" class="pl-video" crossorigin="anonymous" playsinline
       @loadedmetadata="onMeta" @durationchange="onDur" @timeupdate="onTime" @progress="onProgress" @ended="$emit('ended')" @error="onVideoError"
-      @playing="onPlaying" @pause="onPause" @waiting="buffering = true" @canplay="buffering = false" @volumechange="onVolume" @ratechange="rate = video.playbackRate"></video>
+      @play="active || tell(1)" @playing="onPlaying" @pause="onPause" @waiting="buffering = true" @canplay="buffering = false" @volumechange="onVolume" @ratechange="rate = video.playbackRate"></video>
     <div ref="dmLayer" class="pl-dm"></div>
 
     <Transition name="fade"><div v-if="status" class="pl-status">
@@ -138,8 +138,8 @@ let active = 0;
 let sent = 0;
 let beat = 0;
 function tell(level) {
-  if (!isMobile) return;
   active = level;
+  if (!isMobile) return;
   setTimeout(() => { // 换一集是先停再放，紧挨着的两下只报最后的样子
     if (sent === active) return;
     sent = active;
@@ -242,6 +242,7 @@ function onMeta() {
 }
 function onTime() {
   const v = video.value;
+  if (active < 2 && !v.paused && ready.value) tell(2); // 有的手机从后台回来接着放时，「放起来了」这个信号来得很晚甚至不来：进度在走就算
   if (!dragging.value) position.value = v.currentTime;
   const d = totalOf(v);
   if (d) duration.value = d;

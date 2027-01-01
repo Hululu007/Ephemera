@@ -88,7 +88,7 @@ async function steps({ js, shot, c, ok, sleep, host, os, demo }) {
   await fits('播放页');
   // 记下界面报给主程序的「在放、不放了」
   await js(`(() => { if (window.__said) return 1; window.__said = []; const f = window.fetch; window.fetch = function (u, o) { const m = o && /"name":"play\\.active","args":\\[(\\d)\\]/.exec(o.body || ''); if (m) window.__said.push(+m[1]); return f.apply(this, arguments); }; return 1; })()`);
-  const said = (v) => until(() => js(`window.__said.length > 0 && window.__said[window.__said.length - 1] === ${v}`), 5000);
+  const said = (v) => until(() => js(`window.__said.length > 0 && window.__said[window.__said.length - 1] === ${v}`), 20000);
   await click('.cover-btn');
   const playing = () => js(`(() => { const v = document.querySelector('.overlay video'); return !!v && v.videoWidth > 0 && v.currentTime > 0.5; })()`);
   ok(await until(playing, 45000), '点播放：视频放出来了');
