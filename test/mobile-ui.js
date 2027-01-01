@@ -96,6 +96,9 @@ async function steps({ js, shot, c, ok, sleep, host, os, demo }) {
   await shot('正在播放');
   const seen = (sel) => js(`(() => { const p = document.querySelector(${JSON.stringify(sel)}); if (!p) return false; const r = p.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 40)); return !!e && p.contains(e); })()`);
   const bar = (re) => `[...document.querySelectorAll('.pl-bar .pb')].find((b) => ${re}.test(b.dataset.tip || b.textContent))`;
+  // 测试视频只有十来秒，测试机忙起来一步就能拖二十秒：这一段让它循环放，免得中途换集把菜单收了
+  const loop = (v) => js(`document.querySelector('.overlay video').loop = ${v}`);
+  await loop(true);
   await js(`${bar('/全屏/')}.click()`, true);
   const full = () => js(`!!document.querySelector('.pl.fs')`);
   ok(await until(full, 4000), '进了全屏');
@@ -120,6 +123,7 @@ async function steps({ js, shot, c, ok, sleep, host, os, demo }) {
   await back();
   await js('window.__background()');
   ok(await until(() => js(`document.querySelector('.overlay video').paused`), 5000), '切到后台：视频停下来');
+  await loop(false);
   // 正好在换集的时候切走：新的一集载入完会去放，这时也得停着
   await js(`document.querySelector('.overlay video').play().catch(() => {}), 1`);
   await sleep(1200);
